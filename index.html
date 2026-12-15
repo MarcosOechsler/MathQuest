@@ -203,6 +203,7 @@ body.comtab .toast{bottom:84px}
 <div id="entrada" class="entrada" role="dialog" aria-modal="true" aria-labelledby="entt"><div class="ebox"><img class="eesc" src="" alt="" id="eesc"><h1 id="entt">MathQuest</h1><div id="ecorpo"><p class="eload">Abrindo os portões do castelo…</p></div></div></div>
 <main id="main"><p class="load">Abrindo o grimório…</p></main>
 <div class="toast" id="toast" role="status"></div>
+<script>window.MQ_ALUNO=1</script>
 <script src="config.js"></script>
 <style>.perf{all:unset;cursor:pointer;display:inline-flex;align-items:center;font-weight:700}.perf:hover{text-decoration:underline}.perf:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:6px}</style>
 <script>
@@ -210,13 +211,18 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n||0).toLocaleString('pt-BR');
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600)};
-/* No app do celular (PWA) os pedidos vão por POST para a API do Apps Script, com e-mail + token da sessão. */
-const NO_APP=!!(window.MQ_API||window.MQ_POST);
+/* Alunos (site e app) entram com e-mail + senha; os pedidos levam e-mail + token da sessão.
+   No app do celular (PWA) vão por POST para a API; no site, por google.script.run.apiAluno. */
+const NO_PWA=!!(window.MQ_API||window.MQ_POST);
+const NO_APP=NO_PWA||!!window.MQ_ALUNO;
 const mqCred=()=>{try{return JSON.parse(localStorage.getItem('mq_cred')||'null')||{}}catch(e){return {}}};
-const ERROS_APP={senha:'E-mail ou senha incorretos.',semSenha:'Você ainda não criou a senha do app. Abra o site do MathQuest com a conta da escola e crie a senha na sua ficha.',sessao:'Sua sessão expirou. Entre de novo.'};
-const postApp=o=>{const body=JSON.stringify(o);return (window.MQ_POST?window.MQ_POST(body):fetch(window.MQ_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(r=>r.json()))
+const ERROS_APP={senha:'E-mail ou senha incorretos.',semSenha:'Você ainda não criou sua senha. Toque em "Usar o código do professor" e crie a sua senha.',codigo:'E-mail ou código de acesso incorretos.',sessao:'Sua sessão expirou. Entre de novo.'};
+const postApp=o=>{const body=JSON.stringify(o);return (window.MQ_POST?window.MQ_POST(body):window.MQ_API?fetch(window.MQ_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(r=>r.json()):new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no).apiAluno(body)))
  .then(r=>{if(r.ok)return r;const e=new Error(ERROS_APP[r.erro]||r.erro);e.auth=r.erro in ERROS_APP;throw e},e=>{if(!('auth' in e)){e=new Error('Não consegui falar com Hogwarts. Verifique a internet.');e.auth=false}throw e})};
-const entrarApp=(email,senha)=>postApp({acao:'entrar',email,senha}).then(r=>{try{localStorage.setItem('mq_cred',JSON.stringify({email,token:r.token}))}catch(e){}return r.dados});
+const guardarCred=(email,token)=>{try{localStorage.setItem('mq_cred',JSON.stringify({email,token}))}catch(e){}};
+const entrarApp=(email,senha)=>postApp({acao:'entrar',email,senha}).then(r=>{guardarCred(email,r.token);return r.dados});
+const primeiroApp=(email,codigo,senha)=>postApp({acao:'primeiroAcesso',email,codigo,senha}).then(r=>{guardarCred(email,r.token);return r.dados});
+const trocarSenhaApp=senha=>{const cr=mqCred();return postApp({acao:'trocarSenha',args:[senha],email:cr.email||'',token:cr.token||''}).then(r=>{guardarCred(cr.email,r.token);return r.dados},e=>{toast(e.message);throw e})};
 const chamar=(fn,...a)=>{
  if(!NO_APP)return new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>{toast(e.message||String(e));no(e)})[fn](...a));
  const cr=mqCred();return postApp({acao:fn,args:a,email:cr.email||'',token:cr.token||''}).then(r=>r.dados,e=>{if(!e.auth)toast(e.message);throw e})};
@@ -333,43 +339,47 @@ return`<div class="grid"><section class="card hero hero3" style="grid-column:1/-
 <section class="card"><h3>XP por atributo</h3><div class="rows">${D.cats.map((c,i)=>`<div><span>${esc(c)}</span><span class="t"><i style="width:${e.xp[i]/mx*100}%"></i></span><em>${fmt(e.xp[i])}</em></div>`).join('')}</div></section>
 <section class="card"><h3>Radar do bruxo</h3>${radar(D.cats,e.xp)}</section>
 <section class="card"><h3>Palavra do professor</h3><p class="fb">${esc(e.feedback||'Ainda sem recado. Continue sua jornada!')}</p></section>
-<section class="card"><h3>Últimos ganhos</h3>${D.log.length?`<ul class="log">${D.log.map(g=>`<li><span>${esc(g.atividade)} <small>${esc(g.data)}</small></span><b>${g.xp<0?'':'+'}${fmt(g.xp)} XP</b></li>`).join('')}</ul>`:'<p>Nenhum lançamento ainda.</p>'}</section>${NO_APP?'':cardApp(D)}</div>`};
-const cardApp=D=>{const ap=D.app||{};return`<section class="card appc" style="grid-column:1/-1"><img src="${POCAO}" alt="" class="api"><div><h3>App do MathQuest no celular</h3>${ap.temSenha?'<p><b>✓ Sua senha do app já está criada.</b> No app, entre com o seu e-mail da escola e essa senha.</p>':'<p>Crie uma <b>senha do app</b> para entrar pelo celular. Ela vale só para o MathQuest e fica guardada embaralhada: nem o professor consegue ver.</p>'}
-${ap.url?`<p><a class="btn g" href="${esc(ap.url)}" target="_blank" rel="noopener">Abrir o app</a> <small class="note">No celular, abra e toque em "Adicionar à tela inicial".</small></p>`:''}
-<details ${ap.temSenha?'':'open'}><summary>${ap.temSenha?'Trocar a senha do app':'Criar a senha do app'}</summary><form id="sform" class="sform"><label>Nova senha<input name="s1" type="password" minlength="6" maxlength="64" required autocomplete="new-password"></label><label>Repita a senha<input name="s2" type="password" minlength="6" maxlength="64" required autocomplete="new-password"></label><button class="btn" type="submit">Salvar senha</button></form><p class="note">Mínimo de 6 caracteres. Não use a mesma senha do seu e-mail.</p></details></div></section>`};
+<section class="card"><h3>Últimos ganhos</h3>${D.log.length?`<ul class="log">${D.log.map(g=>`<li><span>${esc(g.atividade)} <small>${esc(g.data)}</small></span><b>${g.xp<0?'':'+'}${fmt(g.xp)} XP</b></li>`).join('')}</ul>`:'<p>Nenhum lançamento ainda.</p>'}</section>${cardApp(D)}</div>`};
+const cardApp=D=>{const ap=D.app||{};return`<section class="card appc" style="grid-column:1/-1"><img src="${POCAO}" alt="" class="api"><div><h3>${NO_PWA?'Minha senha':'App do MathQuest no celular'}</h3>
+${!NO_PWA&&ap.url?`<p><a class="btn g" href="${esc(ap.url)}" target="_blank" rel="noopener">Abrir o app</a> <small class="note">No celular, abra e toque em "Adicionar à tela inicial". Entre com o mesmo e-mail e senha.</small></p>`:''}
+<details><summary>Trocar minha senha</summary><form id="sform" class="sform"><label>Nova senha<input name="s1" type="password" minlength="6" maxlength="64" required autocomplete="new-password"></label><label>Repita a senha<input name="s2" type="password" minlength="6" maxlength="64" required autocomplete="new-password"></label><button class="btn" type="submit">Salvar senha</button></form><p class="note">Mínimo de 6 caracteres. Não use a mesma senha do seu e-mail. Esqueceu? Peça um código novo ao professor.</p></details></div></section>`};
 V.loja=D=>{const m=D.eu.mana,lista=[{nome:D.exclusivo.nome,efeito:'Feitiço exclusivo da sua casa.',custo:D.exclusivo.custo}].concat(D.feiticos).filter(f=>f.nome);
 return`<section class="card manaq"><img src="${POCAO}" alt="" class="pi"><div><div class="mq"><b>${m}</b> mana disponível</div><p class="note">Preços para a casa <b>${esc(D.eu.casa)}</b>. O pedido vai para o professor aprovar.</p></div></section>
 ${D.pedidos.length?`<section class="card" style="margin-bottom:16px"><h3>Meus pedidos</h3><ul class="log">${D.pedidos.map(r=>`<li><span>${esc(r.feitico)} · ${r.custo} mana <small>${esc(r.data)}</small></span>${tag(r.status)}</li>`).join('')}</ul></section>`:''}
 <div class="shop">${lista.map((p,i)=>`<div class="card pw"><h3>${esc(p.nome)}</h3><span>${esc(p.efeito)}</span><span class="c"><img src="${POCAO}" alt="">${p.custo} mana</span><button class="btn g" data-buy="${i}" ${p.custo>m?'disabled':''}>${p.custo>m?'Mana insuficiente':'Pedir feitiço'}</button></div>`).join('')}</div>`};
 V.avatar=D=>`<p><button class="btn" id="avback">← Voltar para a ficha</button></p>`+editorAvatar(D,rasc||(rasc=Object.assign({},D.eu.avatar)));
 const render=()=>{$('#nav').innerHTML=ORDEM.map(k=>`<button data-v="${k}" title="${VIEWS[k]}" ${k===view||(view==='avatar'&&k==='ficha')||(view==='perfil'&&k==='hall')?'aria-current="page"':''}>${k==='ficha'?`<span class="eu">${D.foto&&D.foto.aprovada?`<img src="${esc(D.foto.aprovada)}" alt="">`:desenharAvatar(D.eu.avatar,{casa:D.eu.casa})}</span>`:`<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`}<span>${CURTO[k]}</span></button>`).join('');$('#main').className=view==='perfil'?temaCasa(perfil.casa):view==='ficha'||view==='avatar'?temaCasa(D.eu.casa):'';$('#main').innerHTML=view==='perfil'?V.perfil(perfil):V[view](D)};
-const trocar=u=>'https://accounts.google.com/AccountChooser?continue='+encodeURIComponent(u||location.href);
 const entrar=()=>{$('#entrada').hidden=true;document.body.classList.remove('nolog');try{sessionStorage.setItem('mq_entrou','1')}catch(e){}};
-const formApp=(msg)=>{const cr=mqCred();$('#ecorpo').innerHTML=`<form id="eform" class="eform" autocomplete="on">${msg?`<p class="eerr" role="alert">${esc(msg)}</p>`:'<p>Entre com o seu <b>e-mail da escola</b> e a <b>senha do app</b>.</p>'}<label>E-mail da escola<input name="email" type="email" required autocomplete="username" inputmode="email" value="${esc(cr.email||'')}"></label><label>Senha do app<input name="senha" type="password" required minlength="6" autocomplete="current-password"></label><button class="btn g eb" type="submit">Entrar em Hogwarts</button></form><p class="note eacc">Ainda não tem senha ou esqueceu? Abra o site do MathQuest com a conta Google da escola e crie uma na sua ficha.</p>`};
+const formApp=(msg)=>{const cr=mqCred();$('#ecorpo').innerHTML=`<form id="eform" class="eform" autocomplete="on">${msg?`<p class="eerr" role="alert">${esc(msg)}</p>`:'<p>Entre com o seu <b>e-mail</b> e a sua <b>senha</b>.</p>'}<label>E-mail<input name="email" type="email" required autocomplete="username" inputmode="email" value="${esc(cr.email||'')}"></label><label>Senha<input name="senha" type="password" required minlength="6" autocomplete="current-password"></label><button class="btn g eb" type="submit">Entrar em Hogwarts</button></form><p class="note eacc">Primeira vez ou esqueceu a senha? <button type="button" class="lnk" id="eprim">Usar o código do professor</button></p>`};
+const formPrimeiro=(msg)=>{const cr=mqCred();$('#ecorpo').innerHTML=`<form id="pform" class="eform" autocomplete="on">${msg?`<p class="eerr" role="alert">${esc(msg)}</p>`:'<p><b>Primeiro acesso.</b> Use o <b>código de acesso</b> que o professor te deu e crie a sua senha.</p>'}<label>E-mail<input name="email" type="email" required autocomplete="username" inputmode="email" value="${esc(cr.email||'')}"></label><label>Código de acesso<input name="codigo" required maxlength="12" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:.15em"></label><label>Crie uma senha<input name="s1" type="password" required minlength="6" maxlength="64" autocomplete="new-password"></label><label>Repita a senha<input name="s2" type="password" required minlength="6" maxlength="64" autocomplete="new-password"></label><button class="btn g eb" type="submit">Criar senha e entrar</button></form><p class="note eacc">Já tem senha? <button type="button" class="lnk" id="elogin">Entrar com a senha</button></p>`};
 const sairApp=()=>{try{localStorage.removeItem('mq_cred');sessionStorage.removeItem('mq_entrou')}catch(e){}D=null;$('#entrada').hidden=false;document.body.classList.add('nolog');formApp()};
 document.addEventListener('submit',ev=>{const f=ev.target;
  if(f.id==='eform'){ev.preventDefault();const b=f.querySelector('button');b.disabled=true;b.textContent='Abrindo os portões…';
   entrarApp(f.email.value.trim().toLowerCase(),f.senha.value).then(d=>{try{sessionStorage.setItem('mq_entrou','1')}catch(e){}D=d;render();entrar()}).catch(e=>formApp(e.message));return}
+ if(f.id==='pform'){ev.preventDefault();if(f.s1.value!==f.s2.value){toast('As duas senhas não são iguais.');return}const b=f.querySelector('button[type=submit]');b.disabled=true;b.textContent='Abrindo os portões…';
+  const em=f.email.value.trim().toLowerCase();try{localStorage.setItem('mq_cred',JSON.stringify({email:em}))}catch(e){}
+  primeiroApp(em,f.codigo.value,f.s1.value).then(d=>{try{sessionStorage.setItem('mq_entrou','1')}catch(e){}D=d;render();entrar();toast('Senha criada! Use-a nas próximas vezes.')}).catch(e=>formPrimeiro(e.message));return}
  if(f.id==='sform'){ev.preventDefault();const b=f.querySelector('button');if(f.s1.value!==f.s2.value){toast('As duas senhas não são iguais.');return}b.disabled=true;
-  chamar('definirSenhaApp',f.s1.value).then(d=>{D=d;toast('Senha do app salva!');render()}).catch(()=>{b.disabled=false})}});
+  trocarSenhaApp(f.s1.value).then(d=>{D=d;toast('Senha trocada!');render()}).catch(()=>{b.disabled=false})}});
 const carregar=()=>{
- if(NO_APP&&!mqCred().token){formApp();return}
+ if(!mqCred().token){formApp();return}
  chamar('dadosAluno').then(d=>{
  const c=$('#ecorpo');
- if(d.erro==='login'){c.innerHTML=`<p>Para entrar, use a sua <b>conta Google da escola</b>.</p><a class="btn g eb" href="${esc(trocar(d.url))}" target="_top">Entrar com Google</a>`;return}
- if(d.erro==='naoCadastrado'){c.innerHTML=`<p>Você entrou como <b>${esc(d.email)}</b>, mas essa conta ainda não está na lista de bruxos.</p><p class="note">Use a conta da escola ou fale com o professor.</p><a class="btn g eb" href="${esc(trocar(d.url))}" target="_top">Trocar de conta</a>`;return}
+ if(d.erro){formApp();return}
  D=d;render();
  let ja=false;try{ja=sessionStorage.getItem('mq_entrou')==='1'}catch(e){}
  if(ja){entrar();return}
- const e=d.eu,troca=NO_APP?`<button type="button" class="lnk" id="esair">Sair</button>`:`<a href="${esc(trocar(d.url))}" target="_top">Trocar de conta</a>`;
- c.innerHTML=`<div class="equem"><span class="eav">${d.foto&&d.foto.aprovada?`<img src="${esc(d.foto.aprovada)}" alt="">`:desenharAvatar(e.avatar,{casa:e.casa})}</span><div><div class="eola">Bem-vindo de volta,</div><b>${esc(e.nick)}</b><div class="note">${esc(e.casa)} · ${esc(e.turma)}</div></div>${brasao(e.casa,92,'ecasa')}</div><button class="btn g eb" id="eentrar">Entrar em Hogwarts</button><p class="note eacc">${NO_APP?'Conectado com a sua senha do app.':'Conectado com a conta Google da escola.'} Não é você? ${troca}</p>`;
- $('#eentrar').focus()}).catch(err=>{if(NO_APP){if(err&&err.auth){try{localStorage.removeItem('mq_cred')}catch(e){}}formApp(err&&err.message)}})};
+ const e=d.eu,troca=`<button type="button" class="lnk" id="esair">Sair</button>`;
+ c.innerHTML=`<div class="equem"><span class="eav">${d.foto&&d.foto.aprovada?`<img src="${esc(d.foto.aprovada)}" alt="">`:desenharAvatar(e.avatar,{casa:e.casa})}</span><div><div class="eola">Bem-vindo de volta,</div><b>${esc(e.nick)}</b><div class="note">${esc(e.casa)} · ${esc(e.turma)}</div></div>${brasao(e.casa,92,'ecasa')}</div><button class="btn g eb" id="eentrar">Entrar em Hogwarts</button><p class="note eacc">Não é você? ${troca}</p>`;
+ $('#eentrar').focus()}).catch(err=>{if(err&&err.auth){try{const cr=mqCred();localStorage.setItem('mq_cred',JSON.stringify({email:cr.email||''}))}catch(e){}}formApp(err&&err.message)})};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.id==='apsave'){b.disabled=true;chamar('enviarApresentacao',$('#apres').value).then(d=>{D=d;toast("Sobre mim publicado");render()}).catch(()=>{b.disabled=false});return}
  if(b.dataset.perfil){abrirPerfil(b.dataset.perfil,P=>{view='perfil';perfil=P;render();scrollTo(0,0)});return}
  if(b.id==='perfback'){view='hall';render();return}
  if(b.id==='eentrar'){entrar();return}
  if(b.id==='esair'||b.id==='hsair'){sairApp();return}
+ if(b.id==='eprim'){formPrimeiro();return}
+ if(b.id==='elogin'){formApp();return}
  if(b.dataset.v){view=b.dataset.v;rasc=null;render();scrollTo(0,0)}
  if(b.id==='avopen'){view='avatar';rasc=null;render();scrollTo(0,0)}
  if(b.id==='avback'){view='ficha';rasc=null;render()}
@@ -381,7 +391,7 @@ document.addEventListener('change',e=>{if(e.target.id!=='foto'||!e.target.files[
  im.onload=()=>{const t=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=320;c.getContext('2d').drawImage(im,(im.width-t)/2,(im.height-t)/2,t,t,0,0,320,320);URL.revokeObjectURL(u);
   toast('Enviando foto…');chamar('enviarFoto',c.toDataURL('image/jpeg',.82)).then(d=>{D=d;toast('Foto enviada para aprovação');render()})};
  im.onerror=()=>toast('Não consegui ler essa imagem');im.src=u});
-if(NO_APP)$('#hsair').hidden=false;
+$('#hsair').hidden=false;
 carregar();
 }
 </script>
