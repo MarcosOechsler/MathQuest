@@ -225,7 +225,16 @@ body.nolog{overflow:hidden}body.nolog #nav{display:none}
 .pform{display:grid;gap:10px}.pform label{display:grid;gap:4px;font-weight:700}
 .pform textarea{min-height:90px}
 </style>
-</head>
+
+<style>
+.crop{position:fixed;inset:0;z-index:300;background:rgba(10,8,20,.72);display:grid;place-items:center;padding:16px}
+.crop-box{background:var(--card,#fff);color:var(--ink,#241b3a);border-radius:18px;padding:18px 20px;max-width:340px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.crop-box h3{margin:0 0 4px}.crop-box .note{margin:0 0 12px}
+.crop-fr{position:relative;overflow:hidden;margin:0 auto;border-radius:12px;border:3px solid var(--gold,#d6b15e);background:#111;touch-action:none;cursor:grab;user-select:none}
+.crop-fr:active{cursor:grabbing}.crop-fr img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;pointer-events:none}
+.crop-z{display:flex;gap:10px;align-items:center;justify-content:center;margin:12px 0 4px;font-weight:700}.crop-z input{flex:1}
+.crop-bt{display:flex;gap:8px;justify-content:center;margin-top:10px}.crop-bt .btn{flex:1}
+</style></head>
 <body class="comtab nolog">
 <style>
 header.ig{padding-bottom:12px}
@@ -290,6 +299,32 @@ document.addEventListener('input',e=>{if(e.target.id==='aprq'){const q=_sem(e.ta
 const abrirPerfil=(pid,usar)=>{toast('Abrindo perfil…');chamar('perfilPublico',pid).then(usar)};
 const cartaoProf=D=>(D.professores||[]).map(p=>`<button class="profc ${temaCasa(p.casa)}" data-perfil="${esc(p.pid)}" title="Ver perfil do professor"><span class="pfav">${p.foto?`<img src="${esc(p.foto)}" alt="">`:desenharAvatar(p.avatar,{casa:p.casa})}</span><span class="pft"><small>Professor/Mestre</small><b>${esc(p.nick)}</b><em>Ver perfil ›</em></span>${p.casa?brasao(p.casa,54,'pfb'):`<img class="pfb" src="${BRASAO_ESCOLA}" alt="">`}</button>`).join('');
 V.hall=D=>`<div class="card">${cartaoProf(D)}<input id="hallq" type="search" placeholder="Pesquisar por nickname, casa, turma ou grau" aria-label="Pesquisar no ranking" style="width:100%;margin-bottom:10px"><p id="hallvazio" class="note" hidden>Nenhum bruxo encontrado.</p><table class="stack rank"><thead><tr><th>#</th><th>Bruxo</th><th>Casa</th><th>Turma</th><th>Grau</th><th>XP</th></tr></thead><tbody>${D.ranking.map((s,i)=>`<tr data-q="${esc((s.nick+' '+s.casa+' '+s.turma+' '+s.grau).toLowerCase())}" class="${D.eu&&s.nick===D.eu.nick?'me':''}"><td>${i+1}</td><td class="rq"><button class="perf" data-perfil="${esc(s.pid)}" title="Ver perfil"><span class="avmini">${desenharAvatar(s.avatar,{casa:s.casa})}</span><span class="rn"><span class="rnick">${esc(s.nick)}</span><small class="rmeta">${brasao(s.casa,18)}${esc(s.turma)} · Nv ${s.nivel} ${esc(s.grau)}</small></span></button></td><td class="cs rx">${brasao(s.casa,26)}${s.casa?esc(s.casa):'<span class="note">Sem casa</span>'}</td><td class="rx">${esc(s.turma)}</td><td class="rx">${esc(s.grau)} <small class="note">nv ${s.nivel}</small></td><td class="n rxp">${fmt(s.total)}<small> XP</small></td></tr>`).join('')}</tbody></table></div>`;
+
+/* Recorte da foto: o usuário arrasta e dá zoom dentro da moldura 3:4 antes de enviar. */
+const recortarFoto=f=>new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();
+ im.onerror=()=>{URL.revokeObjectURL(u);toast('Não consegui ler essa imagem');no(new Error('img'))};
+ im.onload=()=>{const W=240,H=320,base=Math.max(W/im.width,H/im.height);let z=1,x=0,y=0;
+  const m=document.createElement('div');m.className='crop';m.setAttribute('role','dialog');m.setAttribute('aria-label','Ajustar foto');
+  m.innerHTML=`<div class="crop-box"><h3>Ajuste a foto</h3><p class="note">Arraste a foto e use o zoom para escolher a parte que aparece.</p><div class="crop-fr" style="width:${W}px;height:${H}px"><img src="${u}" alt="" draggable="false"></div><label class="crop-z">Zoom<input type="range" min="1" max="4" step="0.01" value="1"></label><div class="crop-bt"><button type="button" class="btn" data-c="0">Cancelar</button><button type="button" class="btn g" data-c="1">Usar esta foto</button></div></div>`;
+  document.body.appendChild(m);const fr=m.querySelector('.crop-fr'),img=fr.querySelector('img'),rg=m.querySelector('input');
+  const lim=()=>{const s=base*z,w=im.width*s,h=im.height*s;x=Math.min(0,Math.max(W-w,x));y=Math.min(0,Math.max(H-h,y));img.style.cssText=`width:${w}px;height:${h}px;transform:translate(${x}px,${y}px)`};
+  x=(W-im.width*base)/2;y=(H-im.height*base)/2;lim();
+  const zoom=(nz,cx=W/2,cy=H/2)=>{nz=Math.min(4,Math.max(1,nz));const k=nz/z;x=cx-(cx-x)*k;y=cy-(cy-y)*k;z=nz;rg.value=z;lim()};
+  rg.oninput=()=>zoom(+rg.value);
+  fr.addEventListener('wheel',e=>{e.preventDefault();const r=fr.getBoundingClientRect();zoom(z*(e.deltaY<0?1.1:1/1.1),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+  const pts=new Map();let ult=null,dist=0;
+  fr.addEventListener('pointerdown',e=>{fr.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);ult=[e.clientX,e.clientY];if(pts.size===2){const[a,b]=[...pts.values()];dist=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+  fr.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);
+   if(pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(dist)zoom(z*d/dist);dist=d;return}
+   x+=e.clientX-ult[0];y+=e.clientY-ult[1];ult=[e.clientX,e.clientY];lim()});
+  const solta=e=>{pts.delete(e.pointerId);dist=0;const v=[...pts.values()][0];if(v)ult=v};fr.addEventListener('pointerup',solta);fr.addEventListener('pointercancel',solta);
+  const fim=v=>{m.remove();URL.revokeObjectURL(u);removeEventListener('keydown',esc_)},esc_=e=>{if(e.key==='Escape'){fim();no(new Error('cancelado'))}};addEventListener('keydown',esc_);
+  m.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;
+   if(b.dataset.c==='0'){fim();no(new Error('cancelado'));return}
+   const s=base*z,c=document.createElement('canvas');c.width=360;c.height=480;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,360,480);
+   g.drawImage(im,-x/s,-y/s,W/s,H/s,0,0,360,480);const d=c.toDataURL('image/jpeg',.85);fim();ok(d)});
+  m.querySelector('[data-c="1"]').focus()};
+ im.src=u});
 const casaTxt=c=>c?`Casa ${esc(c)}`:'Aguardando o Chapéu Seletor';
 const temaCasa=c=>'tc-'+_sem(String(c||'')).toLowerCase().replace(/[^a-z]+/g,'-');
 V.dom=(D,prof)=>{const ms=D.missoes||[],n=ms.filter(m=>m.status==='Concluída').length,ag=ms.find(m=>m.status==='Em curso');
@@ -469,10 +504,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(b.id==='avsave'){b.disabled=true;chamar('salvarAvatar',rasc).then(d=>{D=d;rasc=null;toast('Avatar salvo');view='ficha';render()}).catch(()=>{b.disabled=false})}
  if(b.dataset.buy){const lista=[{nome:D.exclusivo.nome}].concat(D.feiticos).filter(f=>f.nome),f=lista[+b.dataset.buy];b.disabled=true;
   chamar('pedirFeitico',f.nome).then(d=>{D=d;toast('Pedido enviado ao professor');render()}).catch(()=>{b.disabled=false})}});
-document.addEventListener('change',e=>{if(e.target.id!=='foto'||!e.target.files[0])return;const f=e.target.files[0],u=URL.createObjectURL(f),im=new Image();
- im.onload=()=>{const t=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=320;c.getContext('2d').drawImage(im,(im.width-t)/2,(im.height-t)/2,t,t,0,0,320,320);URL.revokeObjectURL(u);
-  toast('Enviando foto…');chamar('enviarFoto',c.toDataURL('image/jpeg',.82)).then(d=>{D=d;toast('Foto enviada para aprovação');render()})};
- im.onerror=()=>toast('Não consegui ler essa imagem');im.src=u});
+document.addEventListener('change',e=>{if(e.target.id!=='foto'||!e.target.files[0])return;const f=e.target.files[0];e.target.value='';
+ recortarFoto(f).then(d=>{toast('Enviando foto…');return chamar('enviarFoto',d).then(d=>{D=d;toast('Foto enviada para aprovação');render()})}).catch(()=>{})});
 $('#hsair').hidden=false;
 /* Oferecer a instalação do app (como no ChesSheets) */
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInst=e;mostrarInst()});
