@@ -1,2 +1,2 @@
-// Cole aqui a URL da implantação da API (termina em /exec). Veja o LEIAME.
-window.MQ_API = "COLE_AQUI_A_URL_DA_API";
+// URL da implantação "Alunos" do Apps Script (termina em /exec). Veja o LEIAME.
+window.MQ_API = "https://script.google.com/macros/s/AKfycby2BRemSsHMZRucuQ4FFwbd0dNijHrN5IqqxyHvPxYChIKXqgNnxLcvDkM5cevCWOzt/exec";
