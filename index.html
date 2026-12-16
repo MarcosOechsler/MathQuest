@@ -263,7 +263,7 @@ const NO_APP=NO_PWA||!!window.MQ_ALUNO;
 const mqCred=()=>{try{return JSON.parse(localStorage.getItem('mq_cred')||'null')||{}}catch(e){return {}}};
 const ERROS_APP={senha:'E-mail ou senha incorretos.',semSenha:'Você ainda não criou sua senha. Toque em "Usar o código do professor" e crie a sua senha.',codigo:'E-mail ou código de acesso incorretos.',sessao:'Sua sessão expirou. Entre de novo.'};
 const postApp=o=>{const body=JSON.stringify(o);return (window.MQ_POST?window.MQ_POST(body):window.MQ_API?fetch(window.MQ_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(r=>r.json()):new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no).apiAluno(body)))
- .then(r=>{if(r.ok)return r;const e=new Error(ERROS_APP[r.erro]||r.erro);e.auth=r.erro in ERROS_APP;throw e},e=>{if(!('auth' in e)){e=new Error('Não consegui falar com Hogwarts. Verifique a internet.');e.auth=false}throw e})};
+ .then(r=>{if(r.ok)return r;const e=new Error(ERROS_APP[r.erro]||r.erro);e.auth=r.erro in ERROS_APP;throw e},e=>{if(!('auth' in e)){e=new Error('Não consegui falar com o MathQuest. Verifique a internet.');e.auth=false}throw e})};
 const guardarCred=(email,token)=>{try{localStorage.setItem('mq_cred',JSON.stringify({email,token}))}catch(e){}};
 const entrarApp=(email,senha)=>postApp({acao:'entrar',email,senha}).then(r=>{guardarCred(email,r.token);return r.dados});
 const primeiroApp=(email,codigo,senha)=>postApp({acao:'primeiroAcesso',email,codigo,senha}).then(r=>{guardarCred(email,r.token);return r.dados});
