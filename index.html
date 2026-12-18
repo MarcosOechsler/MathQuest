@@ -408,7 +408,7 @@ function _tingir(ctx,key){
  alvo.forEach(([i,,,lum])=>{const k=Math.min(ramp.length-1,Math.max(0,Math.round((lum-lo)/span*(ramp.length-1))));p[i]=ramp[k][0];p[i+1]=ramp[k][1];p[i+2]=ramp[k][2]});
  ctx.putImageData(d,0,0)}
 /* Slots em que peças sem paleta própria também podem trocar de cor. */
-const TINGE={chapeu:1};
+const TINGE={chapeu:1,roupa:1,capa:1,pescoco:1,mao:1,asas:1,rosto:1};
 function _principal(L){const l=(L||[]).find(x=>x.m==='cloth'&&x.c&&x.c[0]!=='@');return l?l.c:null}
 function _item(slot,id){const l=AVD.cat[slot]||[];return l.find(x=>x.id===id)||l[0]}
 const CHAPEU_BAIXO={faixa:1,lenco:1,tiara:1,runa:1,rubi:1,coroa:1};
@@ -438,7 +438,7 @@ function editorAvatar(D,rasc,op){
  const casa=D.casas.find(c=>c.casa===D.eu.casa)||{casa:''},nv=D.eu.nivel,tudo=!!(op&&op.tudo);
  const corpo=AVD.base[rasc.corpo]?rasc.corpo:'masc',serve=it=>!it.L||it.L[corpo]!==null;
  const visivel=it=>serve(it)&&(tudo||!it.casa||it.casa==='*'||it.casa===D.eu.casa),libera=it=>tudo||(it.nivel<=nv&&visivel(it));
- const paletaCor=s=>{const it=_item(s,rasc[s]);if(!it||!it.L||!(it.L[corpo]||[]).length||!(_principal(it.L[corpo])||(TINGE[s]&&it.id!=='nenhum')))return'';const atual=(rasc.cores||{})[s]||'';return`<div class="pcor"><span>Cor de ${esc(it.nome)}:</span><button class="cw orig" data-avc="${s}|" aria-pressed="${!atual}" title="Cor original">↺</button>${Object.entries(AVD.pal.cloth).map(([k,v])=>`<button class="cw" data-avc="${s}|${k}" aria-pressed="${atual===k}" title="${esc(k)}" style="background:${esc(v[Math.min(3,v.length-1)])}"></button>`).join('')}</div>`};
+ const paletaCor=s=>{const it=_item(s,rasc[s]);if(!it||!it.L||!(it.L[corpo]||[]).length||!(_principal(it.L[corpo])||(TINGE[s]&&it.L[corpo].some(l=>!l.m))))return'';const atual=(rasc.cores||{})[s]||'';return`<div class="pcor"><span>Cor de ${esc(it.nome)}:</span><button class="cw orig" data-avc="${s}|" aria-pressed="${!atual}" title="Cor original">↺</button>${Object.entries(AVD.pal.cloth).map(([k,v])=>`<button class="cw" data-avc="${s}|${k}" aria-pressed="${atual===k}" title="${esc(k)}" style="background:${esc(v[Math.min(3,v.length-1)])}"></button>`).join('')}</div>`};
  const grupos=s=>{const l=(AVD.cat[s]||[]).filter(visivel);if(s!=='cabelo')return[[null,l]];const G=it=>CAB_GRUPO[it.id]||'u',ord=corpo==='fem'?['f','u','m']:['m','u','f'],nome={m:'Masculinos',f:'Femininos',u:'Unissex'};return ord.map(k=>[nome[k],l.filter(it=>G(it)===k).sort((x,y)=>x.nivel-y.nivel)]).filter(x=>x[1].length)};
  const sw=(s,it)=>s==='pele'?AVD.pal.body[it.id]:s==='corCabelo'?AVD.pal.hair[it.id]:null;
  return `<div class="ed"><div class="prev card">${desenharAvatar(rasc,casa)}<p class="note" style="margin-top:10px">${tudo?'Professor: todas as peças estão liberadas, inclusive as exclusivas de cada casa.':`Novas peças liberam a cada nível. Itens com o nome da sua casa são só da ${esc(casa.casa)}.`}</p><button class="btn g" id="avsave" style="width:100%">${tudo?'Salvar personagem':'Salvar avatar'}</button></div>
