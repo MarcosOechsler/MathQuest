@@ -192,6 +192,7 @@ body.nolog{overflow:hidden}body.nolog #nav{display:none}
 .rank .rmeta{display:none}
 .rank .rxp small{display:none}
 @media(max-width:640px){
+ table.stack:not(.rank){display:block;overflow-x:auto}
  .rank thead{display:none}
  .rank,.rank tbody{display:block;width:100%}
  .rank tr{display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid rgba(127,127,127,.2)}
@@ -249,7 +250,7 @@ body.comtab main{padding-bottom:110px}
 body.comtab .toast{bottom:84px}
 @media(min-width:900px){#nav.tab button{font-size:13px}}
 </style>
-<header class="ig"><div class="top"><h1>MathQuest</h1><button class="lnk hsair" id="hsair" hidden>Sair</button></div></header>
+<header class="ig"><div class="top"><h1>MathQuest</h1><small id="atz" role="status" style="margin-left:auto;opacity:.8" hidden>Atualizando…</small><button class="lnk hsair" id="hsair" hidden>Sair</button></div></header>
 <nav id="nav" class="tab" aria-label="Seções"></nav>
 <div id="entrada" class="entrada" role="dialog" aria-modal="true" aria-labelledby="entt"><div class="ebox"><img class="eesc" src="" alt="" id="eesc"><h1 id="entt">MathQuest</h1><div id="ecorpo"><p class="eload">Abrindo os portões…</p></div><div id="einst" class="einst" hidden></div></div></div>
 <main id="main"><p class="load">Abrindo o grimório…</p></main>
@@ -270,9 +271,9 @@ const NO_APP=NO_PWA||!!window.MQ_ALUNO||!!window.MQ_PAINEL;
 window.mqVendo=()=>{try{return !!localStorage.getItem('mq_volta')}catch(e){return false}};
 const mqCred=()=>{try{return JSON.parse(localStorage.getItem('mq_cred')||'null')||{}}catch(e){return {}}};
 const ERROS_APP={senha:'E-mail ou senha incorretos.',semSenha:'Você ainda não criou sua senha. Toque em "Criar meu cadastro".',codigo:'E-mail ou código de acesso incorretos.',codTurma:'Código de acesso incorreto. Confira com o professor.',sessao:'Sua sessão expirou. Entre de novo.'};
-const postApp=(o)=>{const body=JSON.stringify(o);
+const postApp=(o)=>{const body=JSON.stringify(Object.assign({leve:1},o));
  return (window.MQ_POST?window.MQ_POST(body):NO_PWA?fetch(window.MQ_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(r=>r.json()):new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no).apiAluno(body)))
- .then(r=>{if(r.ok)return r;const e=new Error(ERROS_APP[r.erro]||r.erro);e.auth=r.erro in ERROS_APP;throw e},e=>{if(!('auth' in e)){e=new Error('Não consegui falar com o MathQuest. Verifique a internet.');e.auth=false}throw e})};
+ .then(r=>{if(r.ok)return r;const e=new Error(ERROS_APP[r.erro]||r.erro);e.auth=r.erro in ERROS_APP;throw e},e=>{if(!('auth' in e)){e=new Error('Não consegui falar com o MathQuest. Verifique a internet.');e.auth=false;e.rede=true}throw e})};
 const guardarCred=(email,token)=>{try{localStorage.setItem('mq_cred',JSON.stringify({email,token}))}catch(e){}};
 /* O servidor descobre sozinho de qual professor (planilha) é cada e-mail ou código de turma. */
 const depoisLogin=email=>r=>{guardarCred(email,r.token);return r.tipo==='professor'?{tipo:'professor',painel:r.painel}:r.dados};
@@ -282,24 +283,39 @@ const primeiroApp=(email,codigo,senha)=>postApp({acao:'primeiroAcesso',email,cod
 const criarProfApp=c=>postApp(Object.assign({acao:'criarProf'},c),'').then(depoisLogin(c.email));
 const trocarSenhaApp=senha=>{const cr=mqCred();return postApp({acao:'trocarSenha',args:[senha],email:cr.email||'',token:cr.token||''}).then(r=>{guardarCred(cr.email,r.token);return r.dados},e=>{toast(e.message);throw e})};
 const chamar=(fn,...a)=>{
- if(!NO_APP&&!mqVendo())return new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>{toast(e.message||String(e));no(e)}).chamarProf(fn,a));
+ if(!NO_APP&&!mqVendo())return new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>{toast(e.message||String(e));no(e)}).chamarProf(fn,a,1));
  const cr=mqCred();return postApp({acao:fn,args:a,email:cr.email||'',token:cr.token||''}).then(r=>r.dados,e=>{if(!e.auth)toast(e.message);throw e})};
+/* Fotos: os dados chegam só com a referência ("foto:ID"); a imagem vem depois, em grupos de 4, e só quando aparece na tela.
+   FOTOS[ref]: imagem pronta, ou '' se o arquivo não existe mais. Servidor antigo manda a imagem direto (data:...), que também funciona. */
+let FOTOS={};try{FOTOS=JSON.parse(localStorage.getItem('mq_fotos')||'{}')||{}}catch(e){}
+let _fotosIndo=false;const _fotosFalha=new Set();
+const temFoto=f=>!!f&&FOTOS[f]!=='';
+const fotoImg=(f,alt,attr)=>{const ref=/^foto:/.test(f);return`<img ${ref?`data-foto="${esc(f)}" `:''}src="${esc(ref?FOTOS[f]||SEM_IMG:f)}" alt="${esc(alt||'')}"${attr?' '+attr:''}>`};
+const _porFotos=()=>document.querySelectorAll('img[data-foto]').forEach(e=>{const d=FOTOS[e.dataset.foto];if(d){e.src=d;e.removeAttribute('data-foto')}else if(d===''){const b=document.createElement('b');b.textContent='?';e.replaceWith(b)}});
+/* guardar: referências que valem a pena deixar no aparelho (a própria foto e a do professor). */
+const pedirFotos=guardar=>{_porFotos();if(_fotosIndo)return;
+ const falta=[...new Set([...document.querySelectorAll('img[data-foto]')].map(e=>e.dataset.foto))].filter(f=>!_fotosFalha.has(f)).slice(0,4);if(!falta.length)return;
+ _fotosIndo=true;const cr=mqCred(),quem=cr.email;
+ (NO_APP||mqVendo()?postApp({acao:'verFotos',args:[falta],email:cr.email||'',token:cr.token||''}).then(r=>r.dados):new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no).chamarProf('verFotos',[falta],1)))
+ .then(r=>{_fotosIndo=false;if(mqCred().email!==quem)return;falta.forEach(f=>{const d=(r||{})[f];FOTOS[f]=IMG_OK.test(d||'')?d:''});
+  if(guardar){const g={};guardar().forEach(f=>{if(FOTOS[f])g[f]=FOTOS[f]});try{localStorage.setItem('mq_fotos',JSON.stringify(g))}catch(e){}}
+  pedirFotos(guardar)},()=>{_fotosIndo=false;falta.forEach(f=>_fotosFalha.add(f));pedirFotos(guardar)})};
 const tag=s=>`<span class="tag ${{Pendente:'p',Aprovado:'a',Recusado:'r'}[s]||''}">${esc(s.toLowerCase())}</span>`;
 const V={};
 function radar(cats,vals){const n=cats.length,cx=170,cy=150,R=100,mx=Math.max(1,...vals),pt=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/n;return[cx+r*Math.cos(a),cy+r*Math.sin(a)]};
  const anel=f=>cats.map((_,i)=>pt(i,R*f).join(',')).join(' ');
  const forma=vals.map((v,i)=>pt(i,R*Math.max(.04,v/mx)).join(',')).join(' ');
  return `<svg viewBox="-40 0 420 300" role="img" aria-label="Gráfico radar do XP por atributo" style="width:100%;max-width:420px;display:block;margin:0 auto">${[.25,.5,.75,1].map(f=>`<polygon points="${anel(f)}" fill="none" stroke="var(--line)" stroke-width="1.5"/>`).join('')}${cats.map((_,i)=>{const[x,y]=pt(i,R);return`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--line)" stroke-width="1.5"/>`}).join('')}<polygon points="${forma}" fill="color-mix(in srgb,var(--gold) 45%,transparent)" stroke="var(--deep)" stroke-width="3" stroke-linejoin="round"/>${vals.map((v,i)=>{const[x,y]=pt(i,R*Math.max(.04,v/mx));return`<circle cx="${x}" cy="${y}" r="4" fill="var(--deep)"/>`}).join('')}${cats.map((c,i)=>{const[x,y]=pt(i,R+22),anc=Math.abs(x-cx)<8?'middle':x>cx?'start':'end';return`<text x="${x}" y="${y+4}" text-anchor="${anc}" font-size="13" font-weight="700" fill="currentColor">${esc(c)}</text>`}).join('')}</svg>`}
-const perfilProf=P=>`<p><button class="btn" id="perfback">← Voltar para o Salão dos Grandes</button></p><section class="card hero hero3"><div class="avbtn foto" style="cursor:default">${P.foto?`<img src="${esc(P.foto)}" alt="Retrato de ${esc(P.nick)}">`:'<b>?</b>'}</div><div class="info"><h2>${esc(P.nick)}</h2><div class="meta">Professor/Mestre${P.casa?` · ${esc(TEMA.nome)} ${esc(P.casa)}`:''}</div><div class="stl"><div class="stats"><div><b>✦</b>Mestre do MathQuest</div></div>${P.casa?brasao(P.casa,104,'hc'):logoImg('hc','width:104px')}</div></div><div class="avbtn" style="cursor:default">${desenharAvatar(P.avatar,{casa:P.casa})}</div></section>
+const perfilProf=P=>`<p><button class="btn" id="perfback">← Voltar para o Salão dos Grandes</button></p><section class="card hero hero3"><div class="avbtn foto" style="cursor:default">${temFoto(P.foto)?fotoImg(P.foto,'Retrato de '+P.nick):'<b>?</b>'}</div><div class="info"><h2>${esc(P.nick)}</h2><div class="meta">Professor/Mestre${P.casa?` · ${esc(TEMA.nome)} ${esc(P.casa)}`:''}</div><div class="stl"><div class="stats"><div><b>✦</b>Mestre do MathQuest</div></div>${P.casa?brasao(P.casa,104,'hc'):logoImg('hc','width:104px')}</div></div><div class="avbtn" style="cursor:default">${desenharAvatar(P.avatar,{casa:P.casa})}</div></section>
 <div class="grid" style="margin-top:16px"><section class="card" style="grid-column:1/-1"><h3>Sobre mim</h3><p class="fb">${esc(P.apresentacao||'O professor ainda não escreveu nada.')}</p></section></div>`;
 V.perfil=P=>{if(P.prof)return perfilProf(P);const nx=P.prox,pc=nx?Math.round((P.total-P.base)/(nx.xp-P.base)*100):100;
-return `<p><button class="btn" id="perfback">← Voltar para o Salão dos Grandes</button></p><section class="card hero hero3"><div class="avbtn foto" style="cursor:default">${P.foto?`<img src="${esc(P.foto)}" alt="Retrato de ${esc(P.nick)}">`:'<b>?</b>'}</div><div class="info"><h2>${esc(P.nick)}</h2><div class="meta">${casaTxt(P.casa)} · ${esc(P.turma)} · nível ${P.nivel} · ${esc(P.grau)}</div><div class="bar"><i style="width:${pc}%"></i></div><div class="meta">${nx?`Faltam ${fmt(nx.xp-P.total)} XP para o nível ${nx.nivel}${nx.grau!==P.grau?` (${esc(nx.grau)})`:""}`:'Nível máximo alcançado'}</div><div class="stl"><div class="stats"><div><b>${fmt(P.total)}</b>XP total</div><div class="mst">${manaBar(P)}</div></div>${brasao(P.casa,104,'hc')}</div></div><div class="avbtn" style="cursor:default">${desenharAvatar(P.avatar,{casa:P.casa})}</div></section>
+return `<p><button class="btn" id="perfback">← Voltar para o Salão dos Grandes</button></p><section class="card hero hero3"><div class="avbtn foto" style="cursor:default">${temFoto(P.foto)?fotoImg(P.foto,'Retrato de '+P.nick):'<b>?</b>'}</div><div class="info"><h2>${esc(P.nick)}</h2><div class="meta">${casaTxt(P.casa)} · ${esc(P.turma)} · nível ${P.nivel} · ${esc(P.grau)}</div><div class="bar"><i style="width:${pc}%"></i></div><div class="meta">${nx?`Faltam ${fmt(nx.xp-P.total)} XP para o nível ${nx.nivel}${nx.grau!==P.grau?` (${esc(nx.grau)})`:""}`:'Nível máximo alcançado'}</div><div class="stl"><div class="stats"><div><b>${fmt(P.total)}</b>XP total</div><div class="mst">${manaBar(P)}</div></div>${brasao(P.casa,104,'hc')}</div></div><div class="avbtn" style="cursor:default">${desenharAvatar(P.avatar,{casa:P.casa})}</div></section>
 <div class="grid" style="margin-top:16px"><section class="card" style="grid-column:1/-1"><h3>Sobre mim</h3><p class="fb">${esc(P.apresentacao||'Ainda não há nada escrito aqui.')}</p></section><section class="card"><h3>XP por atributo</h3><div class="rows">${P.cats.map((c,i)=>`<div><span>${esc(c)}</span><span class="t"><i style="width:${P.xp[i]/Math.max(1,...P.xp)*100}%"></i></span><em>${fmt(P.xp[i])}</em></div>`).join('')}</div></section><section class="card"><h3>Radar do ${esc(TEMA.jog)}</h3>${radar(P.cats,P.xp)}</section></div>`};
 const _sem=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 document.addEventListener('input',e=>{if(e.target.id==='aprq'){const q=_sem(e.target.value.trim());let n=0;document.querySelectorAll('li[data-aq]').forEach(li=>{const ok=!q||_sem(li.dataset.aq).includes(q);li.style.display=ok?'':'none';if(ok)n++});document.getElementById('aprvazio').hidden=n>0;return}
  if(e.target.id!=='hallq')return;const q=_sem(e.target.value.trim());let n=0;document.querySelectorAll('tr[data-q]').forEach(tr=>{const ok=!q||_sem(tr.dataset.q).includes(q);tr.hidden=!ok;if(ok)n++});document.getElementById('hallvazio').hidden=n>0});
 const abrirPerfil=(pid,usar)=>{toast('Abrindo perfil…');chamar('perfilPublico',pid).then(usar)};
-const cartaoProf=D=>(D.professores||[]).map(p=>`<button class="profc ${temaCasa(p.casa)}" data-perfil="${esc(p.pid)}" title="Ver perfil do professor"><span class="pfav">${p.foto?`<img src="${esc(p.foto)}" alt="">`:desenharAvatar(p.avatar,{casa:p.casa})}</span><span class="pft"><small>Professor/Mestre</small><b>${esc(p.nick)}</b><em>Ver perfil ›</em></span>${p.casa?brasao(p.casa,54,'pfb'):logoImg('pfb')}</button>`).join('');
+const cartaoProf=D=>(D.professores||[]).map(p=>`<button class="profc ${temaCasa(p.casa)}" data-perfil="${esc(p.pid)}" title="Ver perfil do professor"><span class="pfav">${temFoto(p.foto)?fotoImg(p.foto):desenharAvatar(p.avatar,{casa:p.casa})}</span><span class="pft"><small>Professor/Mestre</small><b>${esc(p.nick)}</b><em>Ver perfil ›</em></span>${p.casa?brasao(p.casa,54,'pfb'):logoImg('pfb')}</button>`).join('');
 V.hall=D=>`<div class="card">${cartaoProf(D)}<input id="hallq" type="search" placeholder="Pesquisar por nickname, ${esc(gNome())}, turma ou grau" aria-label="Pesquisar no ranking" style="width:100%;margin-bottom:10px"><p id="hallvazio" class="note" hidden>Ninguém encontrado.</p><table class="stack rank"><thead><tr><th>#</th><th>${esc(jogCap())}</th><th>${esc(TEMA.nome)}</th><th>Turma</th><th>Grau</th><th>XP</th></tr></thead><tbody>${D.ranking.map((s,i)=>`<tr data-q="${esc((s.nick+' '+s.casa+' '+s.turma+' '+s.grau).toLowerCase())}" class="${D.eu&&s.nick===D.eu.nick?'me':''}"><td>${i+1}</td><td class="rq"><button class="perf" data-perfil="${esc(s.pid)}" title="Ver perfil"><span class="avmini">${desenharAvatar(s.avatar,{casa:s.casa})}</span><span class="rn"><span class="rnick">${esc(s.nick)}</span><small class="rmeta">${brasao(s.casa,18)}${esc(s.turma)} · Nv ${s.nivel} ${esc(s.grau)}</small></span></button></td><td class="cs rx">${brasao(s.casa,26)}${s.casa?esc(s.casa):'<span class="note">Sem ${esc(gNome())}</span>'}</td><td class="rx">${esc(s.turma)}</td><td class="rx">${esc(s.grau)} <small class="note">nv ${s.nivel}</small></td><td class="n rxp">${fmt(s.total)}<small> XP</small></td></tr>`).join('')}</tbody></table></div>`;
 
 /* Recorte da foto: o usuário arrasta e dá zoom dentro da moldura 3:4 antes de enviar. */
@@ -493,7 +509,7 @@ const VIEWS=()=>({ficha:'Ficha do '+TEMA.jog,loja:'Grimório de feitiços',hall:
 const ORDEM=['hall','cla','loja','dom','ficha'],CURTO=()=>({hall:'Salão',cla:TEMA.plural,loja:'Feitiços',dom:'Dominados',ficha:'Perfil'});
 const ICO={hall:'<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M10 17h4"/>',cla:'<path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M12 8v8M9 11h6"/>',loja:'<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4"/><path d="M12 6l1 2.2 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3z"/>',dom:'<path d="M3 6h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H3z"/><path d="M21 6h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z"/><path d="M17 1.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z"/>'};
 V.ficha=D=>{const e=D.eu,nx=e.prox,pc=nx?Math.round((e.total-e.base)/(nx.xp-e.base)*100):100,mx=Math.max(1,...e.xp);
-return`<div class="grid"><section class="card hero hero3" style="grid-column:1/-1"><label class="avbtn foto" title="Clique para enviar uma foto">${D.foto.aprovada?`<img src="${esc(D.foto.aprovada)}" alt="Meu retrato">`:'<b>+</b>'}<span>${D.foto.status==='Pendente'?'Aguardando aprovação':D.foto.status==='Recusada'?'Recusada, envie outra':D.foto.aprovada?'Trocar foto':'Enviar foto'}</span><input type="file" id="foto" accept="image/*"></label><div class="info"><h2>${esc(e.nick)}</h2><div class="meta">${casaTxt(e.casa)} · ${esc(e.turma)} · nível ${e.nivel} · ${esc(e.grau)}</div><div class="bar"><i style="width:${pc}%"></i></div><div class="meta">${nx?`Faltam ${fmt(nx.xp-e.total)} XP para o nível ${nx.nivel}${nx.grau!==e.grau?` (${esc(nx.grau)})`:""}`:'Nível máximo alcançado'}</div><div class="stl"><div class="stats"><div><b>${fmt(e.total)}</b>XP total</div><div class="mst">${manaBar(e)}</div></div>${brasao(e.casa,104,'hc')}</div></div><button id="avopen" class="avbtn" aria-label="Editar avatar" title="Clique para editar o avatar">${desenharAvatar(e.avatar,{casa:e.casa})}<span>Editar avatar</span></button></section>
+return`<div class="grid"><section class="card hero hero3" style="grid-column:1/-1"><label class="avbtn foto" title="Clique para enviar uma foto">${temFoto(D.foto.aprovada)?fotoImg(D.foto.aprovada,'Meu retrato'):'<b>+</b>'}<span>${D.foto.status==='Pendente'?'Aguardando aprovação':D.foto.status==='Recusada'?'Recusada, envie outra':temFoto(D.foto.aprovada)?'Trocar foto':'Enviar foto'}</span><input type="file" id="foto" accept="image/*"></label><div class="info"><h2>${esc(e.nick)}</h2><div class="meta">${casaTxt(e.casa)} · ${esc(e.turma)} · nível ${e.nivel} · ${esc(e.grau)}</div><div class="bar"><i style="width:${pc}%"></i></div><div class="meta">${nx?`Faltam ${fmt(nx.xp-e.total)} XP para o nível ${nx.nivel}${nx.grau!==e.grau?` (${esc(nx.grau)})`:""}`:'Nível máximo alcançado'}</div><div class="stl"><div class="stats"><div><b>${fmt(e.total)}</b>XP total</div><div class="mst">${manaBar(e)}</div></div>${brasao(e.casa,104,'hc')}</div></div><button id="avopen" class="avbtn" aria-label="Editar avatar" title="Clique para editar o avatar">${desenharAvatar(e.avatar,{casa:e.casa})}<span>Editar avatar</span></button></section>
 <section class="card" style="grid-column:1/-1"><h3>Sobre mim</h3><p class="note" style="margin:0 0 8px">Aparece no seu perfil para os colegas assim que você salvar. Regras: nada ofensivo, nada de dados pessoais (telefone, endereço, redes) e nada sobre outros colegas. Quem quebrar as regras tem o texto apagado e perde ${D.apresentacao.multa} XP.</p><textarea id="apres" maxlength="280" rows="3" placeholder="Conte quem é o seu personagem, do que gosta, qual matéria domina…" style="width:100%;font:16px Nunito,sans-serif;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">${esc(D.apresentacao.aprovada)}</textarea><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px"><button class="btn g" id="apsave">Salvar</button><small>${D.apresentacao.status.startsWith('Removida')?'Sua última apresentação foi removida pelo professor.':''}</small></div></section>
 <section class="card"><h3>XP por atributo</h3><div class="rows">${D.cats.map((c,i)=>`<div><span>${esc(c)}</span><span class="t"><i style="width:${e.xp[i]/mx*100}%"></i></span><em>${fmt(e.xp[i])}</em></div>`).join('')}</div></section>
 <section class="card"><h3>Radar do ${esc(TEMA.jog)}</h3>${radar(D.cats,e.xp)}</section>
@@ -516,41 +532,68 @@ return`<section class="card manaq"><img src="${POCAO}" alt="" class="pi"><div><d
 ${D.pedidos.length?`<section class="card" style="margin-bottom:16px"><h3>Meus pedidos</h3><ul class="log">${D.pedidos.map(r=>`<li><span>${esc(r.feitico)} · ${r.custo} mana <small>${esc(r.data)}</small></span>${tag(r.status)}</li>`).join('')}</ul></section>`:''}
 <div class="shop">${lista.map((p,i)=>`<div class="card pw"><h3>${esc(p.nome)}</h3><span>${esc(p.efeito)}</span><span class="c"><img src="${POCAO}" alt="">${p.custo} mana</span><button class="btn g" data-buy="${i}" ${p.custo>m?'disabled':''}>${p.custo>m?'Mana insuficiente':'Pedir feitiço'}</button></div>`).join('')}</div>`};
 V.avatar=D=>`<p><button class="btn" id="avback">← Voltar para a ficha</button></p>`+editorAvatar(D,rasc||(rasc=Object.assign({},D.eu.avatar)));
-const render=()=>{usarTema(D.tema,D.casas);$('#nav').innerHTML=ORDEM.map(k=>`<button data-v="${k}" title="${esc(VIEWS()[k])}" ${k===view||(view==='avatar'&&k==='ficha')||(view==='perfil'&&k==='hall')?'aria-current="page"':''}>${k==='ficha'?`<span class="eu">${D.foto&&D.foto.aprovada?`<img src="${esc(D.foto.aprovada)}" alt="">`:desenharAvatar(D.eu.avatar,{casa:D.eu.casa})}</span>`:`<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`}<span>${esc(CURTO()[k])}</span></button>`).join('');$('#main').className=view==='perfil'?temaCasa(perfil.casa):view==='ficha'||view==='avatar'?temaCasa(D.eu.casa):'';$('#main').innerHTML=view==='perfil'?V.perfil(perfil):V[view](D)};
+const render=()=>{usarTema(D.tema,D.casas);$('#nav').innerHTML=ORDEM.map(k=>`<button data-v="${k}" title="${esc(VIEWS()[k])}" ${k===view||(view==='avatar'&&k==='ficha')||(view==='perfil'&&k==='hall')?'aria-current="page"':''}>${k==='ficha'?`<span class="eu">${D.foto&&temFoto(D.foto.aprovada)?fotoImg(D.foto.aprovada):desenharAvatar(D.eu.avatar,{casa:D.eu.casa})}</span>`:`<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`}<span>${esc(CURTO()[k])}</span></button>`).join('');$('#main').className=view==='perfil'?temaCasa(perfil.casa):view==='ficha'||view==='avatar'?temaCasa(D.eu.casa):'';$('#main').innerHTML=view==='perfil'?V.perfil(perfil):V[view](D);verFotosTela()};
+const verFotosTela=()=>pedirFotos(()=>[D&&D.foto&&D.foto.aprovada].concat((D&&D.professores||[]).map(p=>p.foto)).filter(Boolean));
+/* Últimos dados deste aluno, guardados no aparelho: aparecem na hora, enquanto os novos chegam. Somem ao sair ou ao trocar de conta. */
+const GUARDADO='mq_dados1';
+const guardar=d=>{try{localStorage.setItem(GUARDADO,JSON.stringify({email:mqCred().email,d}))}catch(e){try{localStorage.removeItem(GUARDADO)}catch(_){}}return d};
+const guardado=()=>{try{const g=JSON.parse(localStorage.getItem(GUARDADO)||'null');return g&&g.d&&g.d.eu&&g.email===mqCred().email?g.d:null}catch(e){return null}};
+const esquecer=()=>{FOTOS={};try{localStorage.removeItem(GUARDADO);localStorage.removeItem('mq_fotos');localStorage.removeItem('mq_prof')}catch(e){}};
+/* Ação do aluno: a resposta dela vale mais que uma atualização que ainda estava a caminho. */
+let acoes=0;
+const agir=(fn,...a)=>{acoes++;const quem=mqCred().email;return chamar(fn,...a).then(d=>{if(mqCred().email!==quem)throw new Error('saiu');return guardar(d)},e=>{if(!e||!e.rede)atualizar();throw e})};
+/* O aluno está escrevendo ou montando o avatar? Então os dados novos entram sem redesenhar a tela. */
+const editando=()=>!!rasc||!!document.querySelector('#main details[open]')||[...document.querySelectorAll('#main input:not([type=file]),#main textarea')].some(e=>e.value!==e.defaultValue)||!!(document.activeElement&&document.activeElement.closest('#main input,#main textarea'));
 const entrar=()=>{$('#entrada').hidden=true;document.body.classList.remove('nolog');try{sessionStorage.setItem('mq_entrou','1')}catch(e){}};
 const formApp=(msg)=>{const cr=mqCred();$('#ecorpo').innerHTML=`<form id="eform" class="eform" autocomplete="on">${msg?`<p class="eerr" role="alert">${esc(msg)}</p>`:'<p>Entre com o seu <b>e-mail</b> e a sua <b>senha</b>.</p>'}<label>E-mail<input name="email" type="email" required autocomplete="username" inputmode="email" value="${esc(cr.email||'')}"></label><label>Senha<input name="senha" type="password" required minlength="6" autocomplete="current-password"></label><button class="btn g eb" type="submit">Iniciar MathQuest</button></form><p class="note eacc">Primeira vez? <button type="button" class="lnk" id="ecad">Criar meu cadastro</button><br>Esqueceu a senha? <button type="button" class="lnk" id="eprim">Usar o código do professor</button></p>`};
 /* Professor que entrou pela tela única: o painel abre numa página própria (no app, professor.html; no site, o endereço da planilha dele). */
-const telaProf=d=>{const url=NO_PWA?'professor.html':(d.painel&&d.painel.url)||'';if(NO_PWA){location.href=url;return}
+const telaProf=d=>{esquecer();try{localStorage.setItem('mq_prof','1')}catch(e){}const url=NO_PWA?'professor.html':(d.painel&&d.painel.url)||'';if(NO_PWA){location.href=url;return}
  if(d.painel&&d.painel.tema)usarTema(d.painel.tema);$('#entrada').hidden=false;document.body.classList.add('nolog');
  $('#ecorpo').innerHTML=`<div class="equem">${d.painel&&d.painel.avatar?`<span class="eav">${desenharAvatar(d.painel.avatar,{casa:d.painel.casa})}</span>`:'<span class="eav" style="font-size:44px;display:grid;place-items:center">🧙</span>'}<div><div class="eola">Olá, professor!</div><b>${esc(d.painel&&d.painel.nome||mqCred().email||'')}</b><div class="note">O seu painel abre numa página própria.</div></div></div><a class="btn g eb" id="epainel" href="${esc(url)}" target="_top" style="display:block;text-align:center;text-decoration:none">Abrir painel do professor</a><p class="note eacc">Não é você? <button type="button" class="lnk" id="esair">Sair</button></p>`};
 const formCadastro=(msg,v)=>{v=v||{};$('#ecorpo').innerHTML=`<form id="cform" class="eform" autocomplete="on">${msg?`<p class="eerr" role="alert">${esc(msg)}</p>`:'<p><b>Primeiro acesso.</b> Preencha os seus dados e o <b>código de acesso</b> que o professor passou.</p>'}<label>Nome completo<input name="nome" required minlength="3" maxlength="80" autocomplete="name" autocapitalize="characters" style="text-transform:uppercase" value="${esc(v.nome||'')}"></label><label>Nickname<input name="nick" required minlength="2" maxlength="24" autocomplete="nickname" value="${esc(v.nick||'')}"></label><label>E-mail<input name="email" type="email" required autocomplete="username" inputmode="email" value="${esc(v.email||'')}"></label><label>Código de acesso<input name="codigo" required maxlength="20" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:.15em" value="${esc(v.codigo||'')}"></label><label>Crie uma senha<input name="s1" type="password" required minlength="6" maxlength="64" autocomplete="new-password"></label><label>Repita a senha<input name="s2" type="password" required minlength="6" maxlength="64" autocomplete="new-password"></label><p class="note">Depois do cadastro, o professor coloca você em um grupo.</p><button class="btn g eb" type="submit">Criar cadastro</button></form><p class="note eacc">Já tem cadastro? <button type="button" class="lnk" id="elogin">Entrar</button></p>`};
 const formPrimeiro=(msg)=>{const cr=mqCred();$('#ecorpo').innerHTML=`<form id="pform" class="eform" autocomplete="on">${msg?`<p class="eerr" role="alert">${esc(msg)}</p>`:'<p><b>Esqueceu a senha?</b> Peça ao professor um <b>código de acesso</b> e crie uma senha nova.</p>'}<label>E-mail<input name="email" type="email" required autocomplete="username" inputmode="email" value="${esc(cr.email||'')}"></label><label>Código de acesso<input name="codigo" required maxlength="12" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:.15em"></label><label>Crie uma senha<input name="s1" type="password" required minlength="6" maxlength="64" autocomplete="new-password"></label><label>Repita a senha<input name="s2" type="password" required minlength="6" maxlength="64" autocomplete="new-password"></label><button class="btn g eb" type="submit">Criar senha e entrar</button></form><p class="note eacc">Já tem senha? <button type="button" class="lnk" id="elogin">Entrar com a senha</button></p>`};
-const sairApp=()=>{try{localStorage.removeItem('mq_cred');sessionStorage.removeItem('mq_entrou')}catch(e){}D=null;$('#entrada').hidden=false;document.body.classList.add('nolog');formApp()};
+const sairApp=()=>{esquecer();D=null;view='ficha';rasc=null;perfil=null;try{localStorage.removeItem('mq_cred');sessionStorage.removeItem('mq_entrou')}catch(e){}D=null;$('#entrada').hidden=false;document.body.classList.add('nolog');formApp()};
 document.addEventListener('submit',ev=>{const f=ev.target;
  if(f.id==='eform'){ev.preventDefault();const b=f.querySelector('button');b.disabled=true;b.textContent='Abrindo os portões…';
-  entrarApp(f.email.value.trim().toLowerCase(),f.senha.value).then(d=>{if(d&&d.tipo==='professor'){telaProf(d);return}try{sessionStorage.setItem('mq_entrou','1')}catch(e){}D=d;render();entrar()}).catch(e=>formApp(e.message));return}
+  entrarApp(f.email.value.trim().toLowerCase(),f.senha.value).then(d=>{if(d&&d.tipo==='professor'){telaProf(d);return}try{sessionStorage.setItem('mq_entrou','1')}catch(e){}D=guardar(d);render();entrar()}).catch(e=>formApp(e.message));return}
  if(f.id==='pform'){ev.preventDefault();if(f.s1.value!==f.s2.value){toast('As duas senhas não são iguais.');return}const b=f.querySelector('button[type=submit]');b.disabled=true;b.textContent='Abrindo os portões…';
   const em=f.email.value.trim().toLowerCase();try{localStorage.setItem('mq_cred',JSON.stringify({email:em}))}catch(e){}
-  primeiroApp(em,f.codigo.value,f.s1.value).then(d=>{try{sessionStorage.setItem('mq_entrou','1')}catch(e){}D=d;render();entrar();toast('Senha criada! Use-a nas próximas vezes.')}).catch(e=>formPrimeiro(e.message));return}
+  primeiroApp(em,f.codigo.value,f.s1.value).then(d=>{try{sessionStorage.setItem('mq_entrou','1')}catch(e){}D=guardar(d);render();entrar();toast('Senha criada! Use-a nas próximas vezes.')}).catch(e=>formPrimeiro(e.message));return}
  if(f.id==='cform'){ev.preventDefault();const ehMestre=/^MESTRE-/i.test(f.codigo.value.trim());const v={nome:ehMestre?f.nome.value.trim():f.nome.value.trim().toLocaleUpperCase('pt-BR'),nick:f.nick.value.trim(),email:f.email.value.trim().toLowerCase(),codigo:f.codigo.value.trim()};if(f.s1.value!==f.s2.value){toast('As duas senhas não são iguais.');return}const b=f.querySelector('button[type=submit]');b.disabled=true;b.textContent='Criando o cadastro…';
   try{localStorage.setItem('mq_cred',JSON.stringify({email:v.email}))}catch(e){}
-  cadastrarApp(Object.assign({senha:f.s1.value},v)).then(d=>{if(d&&d.tipo==='professor'){telaProf(d);toast('Conta de professor criada!');return}try{sessionStorage.setItem('mq_entrou','1')}catch(e){}D=d;render();entrar();toast('Cadastro criado! Bem-vindo ao MathQuest.')}).catch(e=>formCadastro(e.message,v));return}
+  cadastrarApp(Object.assign({senha:f.s1.value},v)).then(d=>{if(d&&d.tipo==='professor'){telaProf(d);toast('Conta de professor criada!');return}try{sessionStorage.setItem('mq_entrou','1')}catch(e){}D=guardar(d);render();entrar();toast('Cadastro criado! Bem-vindo ao MathQuest.')}).catch(e=>formCadastro(e.message,v));return}
  if(f.id==='sform'){ev.preventDefault();const b=f.querySelector('button');if(f.s1.value!==f.s2.value){toast('As duas senhas não são iguais.');return}b.disabled=true;
-  trocarSenhaApp(f.s1.value).then(d=>{D=d;toast('Senha trocada!');render()}).catch(()=>{b.disabled=false})}});
-const carregar=()=>{
- if(!mqCred().token){formApp();return}
- chamar('dadosAluno').then(d=>{
- const c=$('#ecorpo');
- if(d.erro){formApp();return}
- if(d.tipo==='professor'){telaProf(d);return}
- D=d;render();
- let ja=false;try{ja=sessionStorage.getItem('mq_entrou')==='1'}catch(e){}
+  acoes++;trocarSenhaApp(f.s1.value).then(d=>{D=guardar(d);toast('Senha trocada!');render()}).catch(()=>{b.disabled=false})}});
+const boasVindas=d=>{let ja=false;try{ja=sessionStorage.getItem('mq_entrou')==='1'}catch(e){}
  if(ja){entrar();return}
  const e=d.eu,troca=`<button type="button" class="lnk" id="esair">Sair</button>`;
- c.innerHTML=`<div class="equem"><span class="eav">${d.foto&&d.foto.aprovada?`<img src="${esc(d.foto.aprovada)}" alt="">`:desenharAvatar(e.avatar,{casa:e.casa})}</span><div><div class="eola">Bem-vindo de volta,</div><b>${esc(e.nick)}</b><div class="note">${e.casa?esc(e.casa):esc(TEMA.frase2)} · ${esc(e.turma)}</div></div>${brasao(e.casa,92,'ecasa')}</div><button class="btn g eb" id="eentrar">Iniciar MathQuest</button><p class="note eacc">Não é você? ${troca}</p>`;
- $('#eentrar').focus()}).catch(err=>{if(err&&err.auth){try{const cr=mqCred();localStorage.setItem('mq_cred',JSON.stringify({email:cr.email||''}))}catch(e){}}formApp(err&&err.message)})};
+ $('#ecorpo').innerHTML=`<div class="equem"><span class="eav">${d.foto&&temFoto(d.foto.aprovada)?fotoImg(d.foto.aprovada):desenharAvatar(e.avatar,{casa:e.casa})}</span><div><div class="eola">Bem-vindo de volta,</div><b>${esc(e.nick)}</b><div class="note">${e.casa?esc(e.casa):esc(TEMA.frase2)} · ${esc(e.turma)}</div></div>${brasao(e.casa,92,'ecasa')}</div><button class="btn g eb" id="eentrar">Iniciar MathQuest</button><p class="note eacc">Não é você? ${troca}</p>`;
+ $('#eentrar').focus();verFotosTela()};
+const voltarLogin=msg=>{D=null;$('#entrada').hidden=false;document.body.classList.add('nolog');formApp(msg)};
+/* Busca os dados novos. Se já há dados na tela, troca só o que mudou. */
+const atualizar=()=>{const n=acoes,quem=mqCred().email;$('#atz').hidden=!D;
+ return chamar('dadosAluno').finally(()=>{$('#atz').hidden=true}).then(d=>{
+ if(mqCred().email!==quem||!mqCred().token)return;
+ if(d.erro){esquecer();voltarLogin();return}
+ if(d.tipo==='professor'){telaProf(d);return}
+ if(D&&n!==acoes)return;
+ const tinha=!!D,igual=tinha&&JSON.stringify(D)===JSON.stringify(d);D=guardar(d);
+ if(!tinha){render();boasVindas(d);return}
+ if(igual)return;
+ if(!$('#entrada').hidden){render();boasVindas(d)}
+ else if(!editando())render()},err=>{
+ if(mqCred().email!==quem)return;
+ if(D&&err&&err.rede)return; /* sem internet: ficam os últimos dados (o aviso já apareceu) */
+ if(err&&err.auth){esquecer();try{localStorage.setItem('mq_cred',JSON.stringify({email:quem||''}))}catch(e){}}
+ voltarLogin(err&&err.message)})};
+const carregar=()=>{
+ if(!mqCred().token){formApp();return}
+ let prof=false;try{prof=localStorage.getItem('mq_prof')==='1'}catch(e){}
+ if(prof&&NO_PWA&&!window.MQ_POST){location.replace('professor.html');return}
+ const g=guardado();if(g){try{D=g;render();boasVindas(g)}catch(e){D=null;esquecer()}}
+ atualizar()};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.id==='apsave'){b.disabled=true;chamar('enviarApresentacao',$('#apres').value).then(d=>{D=d;toast("Sobre mim publicado");render()}).catch(()=>{b.disabled=false});return}
+ if(b.id==='apsave'){b.disabled=true;agir('enviarApresentacao',$('#apres').value).then(d=>{D=d;toast("Sobre mim publicado");render()}).catch(()=>{b.disabled=false});return}
  if(b.dataset.perfil){abrirPerfil(b.dataset.perfil,P=>{view='perfil';perfil=P;render();scrollTo(0,0)});return}
  if(b.id==='perfback'){view='hall';render();return}
  if(b.id==='eentrar'){entrar();return}
@@ -564,11 +607,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(b.id==='avback'){view='ficha';rasc=null;render()}
  if(b.dataset.av){const[sl,id]=b.dataset.av.split('|');rasc[sl]=id;render()}
  if(b.dataset.avc!==undefined){const[sl,k]=b.dataset.avc.split('|');rasc.cores=Object.assign({},rasc.cores);if(k)rasc.cores[sl]=k;else delete rasc.cores[sl];render()}
- if(b.id==='avsave'){b.disabled=true;chamar('salvarAvatar',rasc).then(d=>{D=d;rasc=null;toast('Avatar salvo');view='ficha';render()}).catch(()=>{b.disabled=false})}
+ if(b.id==='avsave'){b.disabled=true;agir('salvarAvatar',rasc).then(d=>{D=d;rasc=null;toast('Avatar salvo');view='ficha';render()}).catch(()=>{b.disabled=false})}
  if(b.dataset.buy){const lista=[{nome:D.exclusivo.nome}].concat(D.feiticos).filter(f=>f.nome),f=lista[+b.dataset.buy];b.disabled=true;
-  chamar('pedirFeitico',f.nome).then(d=>{D=d;toast('Pedido enviado ao professor');render()}).catch(()=>{b.disabled=false})}});
+  agir('pedirFeitico',f.nome).then(d=>{D=d;toast('Pedido enviado ao professor');render()}).catch(()=>{b.disabled=false})}});
 document.addEventListener('change',e=>{if(e.target.id!=='foto'||!e.target.files[0])return;const f=e.target.files[0];e.target.value='';
- recortarFoto(f).then(d=>{toast('Enviando foto…');return chamar('enviarFoto',d).then(d=>{D=d;toast('Foto enviada para aprovação');render()})}).catch(()=>{})});
+ recortarFoto(f).then(d=>{toast('Enviando foto…');return agir('enviarFoto',d).then(d=>{D=d;toast('Foto enviada para aprovação');render()})}).catch(()=>{})});
 $('#hsair').hidden=false;
 /* Oferecer a instalação do app (como no ChesSheets) */
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInst=e;mostrarInst()});
