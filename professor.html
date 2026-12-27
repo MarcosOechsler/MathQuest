@@ -246,7 +246,7 @@ header{position:relative;padding-bottom:14px}
 #menu .n{background:var(--no);color:#fff;border-radius:999px;padding:0 8px;font-size:13px}
 .secao{color:#d8d2e6;font:700 15px Nunito,sans-serif;margin-top:6px}
 </style>
-<header><div class="top"><h1>MathQuest</h1><button class="hb" id="hb" aria-expanded="false" aria-controls="menu"><i><b></b><b></b><b></b></i>Menu<span id="hbn"></span></button></div><div class="secao" id="secao">Painel do professor</div><nav id="menu" aria-label="Seções" hidden></nav></header>
+<header><div class="top"><h1>MathQuest</h1><button class="hb" id="hb" aria-expanded="false" aria-controls="menu"><i><b></b><b></b><b></b></i>Menu<span id="hbn"></span></button></div><div class="secao"><span id="secao">Painel do professor</span> <small id="atz" role="status" hidden>· Atualizando…</small></div><nav id="menu" aria-label="Seções" hidden></nav></header>
 <main id="main"><p class="load">Carregando…</p></main>
 <div class="toast" id="toast" role="status"></div>
 <script>window.MQ_PAINEL=1;window.MQ_H="";window.MQ_URL="index.html";</script>
@@ -271,12 +271,12 @@ const REPETE=new Set(['entrar','dadosAluno','dadosProfessor','perfilPublico','im
 const COM_RID=new Set(['cadastrar','pedirFeitico','lancar']);
 const ESPERAS=[1500,3000,6000,10000,15000];
 const _enviar=body=>window.MQ_POST?window.MQ_POST(body):NO_PWA?fetch(window.MQ_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(r=>r.json()):new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no).apiAluno(body));
-const postApp=(o)=>{const mestre=o.acao==='cadastrar'&&/^MESTRE-/i.test(String(o.codigo||'').trim()),repete=REPETE.has(o.acao)&&!mestre,extra={leve:1};
+const postApp=(o)=>{const mestre=o.acao==='cadastrar'&&/^MESTRE-/i.test(String(o.codigo||'').trim()),repete=REPETE.has(o.acao)&&!mestre,extra={leve:1,cv:1};
  if(COM_RID.has(o.acao))extra.rid=Array.from({length:4},()=>Math.random().toString(36).slice(2,8)).join('');
  const body=JSON.stringify(Object.assign(extra,o));
  const denovo=n=>{if(o.acao!=='verFotos'&&o.acao!=='imagensTema'&&n<2)toast('Muita gente ao mesmo tempo. Tentando de novo…');
   return new Promise(ok=>setTimeout(ok,ESPERAS[n]*(.6+Math.random()*.8))).then(()=>ir(n+1))};
- const ir=n=>_enviar(body).then(r=>{if(!r||typeof r!=='object')throw new Error('vazio');return r}).then(r=>{if(r.ok)return r;
+ const ir=n=>_enviar(body).then(r=>{if(!r||typeof r!=='object')throw new Error('vazio');return r}).then(r=>{if(r.ok){if(r.velho&&r.dados)Object.defineProperty(r.dados,'_velho',{value:r.velho});return r}
    if(r.tente&&n<ESPERAS.length&&(r.tente===1||repete))return denovo(n);
    const e=new Error(ERROS_APP[r.erro]||r.erro);e.auth=r.erro in ERROS_APP;if(r.tente)e.rede=true;throw e},
   ()=>{if(repete&&n<ESPERAS.length&&navigator.onLine!==false)return denovo(n);
@@ -290,7 +290,10 @@ const cadastrarApp=c=>postApp(Object.assign({acao:'cadastrar'},c),'').then(depoi
 const primeiroApp=(email,codigo,senha)=>postApp({acao:'primeiroAcesso',email,codigo,senha},'').then(depoisLogin(email));
 const criarProfApp=c=>postApp(Object.assign({acao:'criarProf'},c),'').then(depoisLogin(c.email));
 const trocarSenhaApp=senha=>{const cr=mqCred();return postApp({acao:'trocarSenha',args:[senha],email:cr.email||'',token:cr.token||''}).then(r=>{guardarCred(cr.email,r.token);return r.dados},e=>{toast(e.message);throw e})};
+/* Conta as ações que gravam: uma atualização que saiu antes de uma ação não pode desfazer o que ela mostrou. */
+let mqAcoes=0;const SO_LE=new Set(['dadosAluno','dadosProfessor','meuPersonagem','perfilPublico','imagensTema','listarTemas','verFotos']);
 const chamar=(fn,...a)=>{
+ if(!SO_LE.has(fn))mqAcoes++;
  if(!NO_APP&&!mqVendo())return new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>{toast(e.message||String(e));no(e)}).chamarProf(fn,a,1));
  const cr=mqCred();return postApp({acao:fn,args:a,email:cr.email||'',token:cr.token||''}).then(r=>r.dados,e=>{if(!e.auth)toast(e.message);throw e})};
 /* Fotos: os dados chegam só com a referência ("foto:ID"); a imagem vem depois, em grupos de 4, e só quando aparece na tela.
@@ -633,10 +636,18 @@ const render=()=>{const naBusca=!!document.activeElement&&document.activeElement
 $('#menu').innerHTML=Object.entries(VIEWS()).filter(([k])=>(D.supremo?k==='profs'||k==='sair':k!=='profs')&&(k!=='sair'||window.MQ_PAINEL)).map(([k,v])=>`<button data-v="${k}" ${k===atual?'aria-current="page"':''}><span>${esc(v)}</span>${cnt(k)?`<span class="n">${cnt(k)}</span>`:''}</button>`).join('');
 $('#hbn').innerHTML=tot?`<span class="tag" style="background:var(--no);color:#fff">${tot}</span>`:'';$('#secao').textContent=(D.supremo?'Conta suprema · ':'Painel do professor · ')+VIEWS()[atual];$('#main').className=view==='perfil'?temaCasa(perfil.casa):'';$('#main').innerHTML=view==='perfil'?V.perfil(perfil):view==='dom'?V.dom(D,true):view==='cla'?V.cla(D)+`<p><button class="btn" data-ir="config">✏️ Editar ${esc(gPlural())}, logo e tema</button></p>`:V[view](D);
  const b=$('#busca');if(b&&naBusca){b.focus();b.setSelectionRange(b.value.length,b.value.length)}if(view==='alunos')grpPintar();pedirFotos()};
+/* O painel abre com a cópia rápida e, logo em seguida, confere a planilha de verdade. Se o professor estiver no meio de algo, só avisa. */
+let novos=null;
+const ocupado=()=>['config','eu','temas'].includes(view)||Object.values(marks).some(o=>Object.values(o).some(Boolean))||Object.keys(grpMud).length>0||grpSel.size>0||!!$('.crop')||[...document.querySelectorAll('#main input:not([type=file]):not([type=checkbox]):not([type=color]),#main textarea')].some(e=>e.value!==e.defaultValue)||!!(document.activeElement&&document.activeElement.closest('#main input,#main textarea,#main select'));
+const conferir=()=>{const n=mqAcoes,quem=mqCred().email,aqui=D;$('#atz').hidden=false;
+ chamar('dadosProfessor','vivo').then(d=>{if(n!==mqAcoes||D!==aqui||mqCred().email!==quem||JSON.stringify(d)===JSON.stringify(D))return;
+  if(!ocupado()){usar(d);return}
+  novos=d;let b=$('#novoBar');if(!b){b=document.createElement('div');b.id='novoBar';b.setAttribute('role','status');b.style.cssText='position:sticky;top:0;z-index:15;background:#d9b26a;color:#241b3a;padding:8px max(4vw,16px);font-weight:700;display:flex;gap:12px;align-items:center;flex-wrap:wrap';b.innerHTML='A planilha tem dados mais novos. <button type="button" class="btn" id="novoOk" style="min-height:34px;padding:4px 12px">Mostrar</button> <small>O que você marcou e ainda não salvou será desfeito.</small>';document.body.prepend(b)}
+ }).catch(()=>{}).finally(()=>{$('#atz').hidden=true})};
 const voltarSup_=()=>{CFG=null;PER=null;grpMud={};grpSel.clear();alTurma='';try{const c=JSON.parse(localStorage.getItem('mq_volta')||'{}').cred;localStorage.removeItem('mq_volta');if(c)localStorage.setItem('mq_cred',c);else localStorage.removeItem('mq_cred')}catch(_){}};
-const usar=d=>{D=d;{let v='';try{v=localStorage.getItem('mq_volta')||''}catch(_){}const old=$('#voltaBar');if(old)old.remove();if(v&&!D.supremo){const b=document.createElement('div');b.id='voltaBar';b.style.cssText='background:#d9b26a;color:#241b3a;padding:8px max(4vw,16px);font-weight:700;display:flex;gap:12px;align-items:center;flex-wrap:wrap';b.innerHTML=`Você está vendo o painel de ${esc(D.eu&&D.eu.email||'outro professor')}. <button class="btn" id="voltaSup" style="min-height:34px;padding:4px 12px">Voltar ao meu painel</button>`;document.body.prepend(b)}else if(D.supremo){try{localStorage.removeItem('mq_volta')}catch(_){}}}if(!turma||!D.turmas.includes(turma))turma=D.turmas[0];render()};
+const usar=d=>{D=d;novos=null;$('#novoBar')&&$('#novoBar').remove();{let v='';try{v=localStorage.getItem('mq_volta')||''}catch(_){}const old=$('#voltaBar');if(old)old.remove();if(v&&!D.supremo){const b=document.createElement('div');b.id='voltaBar';b.style.cssText='background:#d9b26a;color:#241b3a;padding:8px max(4vw,16px);font-weight:700;display:flex;gap:12px;align-items:center;flex-wrap:wrap';b.innerHTML=`Você está vendo o painel de ${esc(D.eu&&D.eu.email||'outro professor')}. <button class="btn" id="voltaSup" style="min-height:34px;padding:4px 12px">Voltar ao meu painel</button>`;document.body.prepend(b)}else if(D.supremo){try{localStorage.removeItem('mq_volta')}catch(_){}}}if(!turma||!D.turmas.includes(turma))turma=D.turmas[0];render()};
 const semLogin=()=>{$('#main').innerHTML=`<div class="card" style="max-width:520px;margin:30px auto;text-align:center"><h3>Entre pela tela de login</h3><p>Para abrir o painel, entre no MathQuest com o seu e-mail e a sua senha de professor.</p><a class="btn g" href="${esc(window.MQ_URL||'index.html')}" target="_top" style="text-decoration:none;display:inline-block">Ir para o login</a></div>`};
-const iniciar=pronto=>(pronto?Promise.resolve(pronto):chamar('dadosProfessor')).then(d=>{TEMAS=null;temaSel=null;const I=d.config&&d.config.identidade;if(I&&!I.escolheu&&!mqVendo())view='temas';usar(d)}).catch(e=>{if(window.MQ_PAINEL&&e&&e.auth){if(!mqVendo())try{localStorage.removeItem('mq_prof');localStorage.setItem('mq_cred',JSON.stringify({email:mqCred().email||''}))}catch(_){}semLogin();return}if(window.MQ_PAINEL&&!(e&&e.rede)&&!mqVendo())try{localStorage.removeItem('mq_prof')}catch(_){}
+const iniciar=pronto=>(pronto?Promise.resolve(pronto):chamar('dadosProfessor')).then(d=>{TEMAS=null;temaSel=null;const I=d.config&&d.config.identidade;if(I&&!I.escolheu&&!mqVendo())view='temas';usar(d);if(d._velho)conferir()}).catch(e=>{if(window.MQ_PAINEL&&e&&e.auth){if(!mqVendo())try{localStorage.removeItem('mq_prof');localStorage.setItem('mq_cred',JSON.stringify({email:mqCred().email||''}))}catch(_){}semLogin();return}if(window.MQ_PAINEL&&!(e&&e.rede)&&!mqVendo())try{localStorage.removeItem('mq_prof')}catch(_){}
  $('#main').innerHTML=`<p class="err">${esc(e.message||e)}</p>${window.MQ_PAINEL?`<p><a class="btn" href="${esc(window.MQ_URL||'index.html')}" target="_top" style="text-decoration:none;display:inline-block">Voltar para a entrada</a></p>`:''}`});
 if(window.MQ_PAINEL&&window.MQ_H){postApp({acao:'trocaPainel',h:window.MQ_H},'').then(r=>{guardarCred(r.email,r.token);iniciar(r.dados)}).catch(()=>{mqCred().token?iniciar():semLogin()})}
 else if(window.MQ_PAINEL&&!mqCred().token)semLogin();else iniciar();
@@ -663,6 +674,7 @@ if(e.target.closest('#gconv')){e.target.closest('#gconv').disabled=true;chamar('
 const ccp=e.target.closest('[data-ccopy]');if(ccp){(navigator.clipboard?navigator.clipboard.writeText(ccp.dataset.ccopy):Promise.reject()).then(()=>toast('Código copiado')).catch(()=>toast(ccp.dataset.ccopy));return}
 const ccv=e.target.closest('[data-cconv]');if(ccv){if(!confirmar2(ccv,'Cancelar este convite?'))return;chamar('cancelarConviteProf',ccv.dataset.cconv).then(d=>{usar(d);toast('Convite cancelado')});return}
 const pvr=e.target.closest('[data-pver]');if(pvr){chamar('entrarComoProf',pvr.dataset.pver).then(r=>{const h=(String(r.url).match(/[?&]h=([\w-]+)/)||[])[1];return postApp({acao:'trocaPainel',h})}).then(r=>{try{localStorage.setItem('mq_volta',JSON.stringify({cred:localStorage.getItem('mq_cred')}))}catch(_){}guardarCred(r.email,r.token);CFG=null;PER=null;grpMud={};grpSel.clear();alTurma='';view='lanc';iniciar(r.dados);scrollTo(0,0)}).catch(()=>{});return}
+if(e.target.closest('#novoOk')){if(novos){marks={};grpMud={};grpSel.clear();CFG=null;PER=null;TEMAS=null;usar(novos)}return}
 const vol=e.target.closest('#voltaSup');if(vol){voltarSup_();view='profs';iniciar();scrollTo(0,0);return}
 const pbq=e.target.closest('[data-pblq]');if(pbq){const[em,bl]=pbq.dataset.pblq.split('|');if(!confirmar2(pbq,bl?'Bloquear este professor?':'Liberar este professor?'))return;chamar('bloquearProf',em,!!bl).then(d=>{usar(d);toast(bl?'Professor bloqueado':'Professor liberado')});return}
 const sai=e.target.closest('[data-v="sair"]');if(sai){if(window.mqVendo&&mqVendo()){voltarSup_();view='profs';iniciar();return}try{localStorage.removeItem('mq_cred');localStorage.removeItem('mq_prof')}catch(_){}const u=window.MQ_URL||'index.html';try{window.top.location.href=u}catch(_){location.href=u}return}

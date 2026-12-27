@@ -277,12 +277,12 @@ const REPETE=new Set(['entrar','dadosAluno','dadosProfessor','perfilPublico','im
 const COM_RID=new Set(['cadastrar','pedirFeitico','lancar']);
 const ESPERAS=[1500,3000,6000,10000,15000];
 const _enviar=body=>window.MQ_POST?window.MQ_POST(body):NO_PWA?fetch(window.MQ_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(r=>r.json()):new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no).apiAluno(body));
-const postApp=(o)=>{const mestre=o.acao==='cadastrar'&&/^MESTRE-/i.test(String(o.codigo||'').trim()),repete=REPETE.has(o.acao)&&!mestre,extra={leve:1};
+const postApp=(o)=>{const mestre=o.acao==='cadastrar'&&/^MESTRE-/i.test(String(o.codigo||'').trim()),repete=REPETE.has(o.acao)&&!mestre,extra={leve:1,cv:1};
  if(COM_RID.has(o.acao))extra.rid=Array.from({length:4},()=>Math.random().toString(36).slice(2,8)).join('');
  const body=JSON.stringify(Object.assign(extra,o));
  const denovo=n=>{if(o.acao!=='verFotos'&&o.acao!=='imagensTema'&&n<2)toast('Muita gente ao mesmo tempo. Tentando de novo…');
   return new Promise(ok=>setTimeout(ok,ESPERAS[n]*(.6+Math.random()*.8))).then(()=>ir(n+1))};
- const ir=n=>_enviar(body).then(r=>{if(!r||typeof r!=='object')throw new Error('vazio');return r}).then(r=>{if(r.ok)return r;
+ const ir=n=>_enviar(body).then(r=>{if(!r||typeof r!=='object')throw new Error('vazio');return r}).then(r=>{if(r.ok){if(r.velho&&r.dados)Object.defineProperty(r.dados,'_velho',{value:r.velho});return r}
    if(r.tente&&n<ESPERAS.length&&(r.tente===1||repete))return denovo(n);
    const e=new Error(ERROS_APP[r.erro]||r.erro);e.auth=r.erro in ERROS_APP;if(r.tente)e.rede=true;throw e},
   ()=>{if(repete&&n<ESPERAS.length&&navigator.onLine!==false)return denovo(n);
@@ -296,7 +296,10 @@ const cadastrarApp=c=>postApp(Object.assign({acao:'cadastrar'},c),'').then(depoi
 const primeiroApp=(email,codigo,senha)=>postApp({acao:'primeiroAcesso',email,codigo,senha},'').then(depoisLogin(email));
 const criarProfApp=c=>postApp(Object.assign({acao:'criarProf'},c),'').then(depoisLogin(c.email));
 const trocarSenhaApp=senha=>{const cr=mqCred();return postApp({acao:'trocarSenha',args:[senha],email:cr.email||'',token:cr.token||''}).then(r=>{guardarCred(cr.email,r.token);return r.dados},e=>{toast(e.message);throw e})};
+/* Conta as ações que gravam: uma atualização que saiu antes de uma ação não pode desfazer o que ela mostrou. */
+let mqAcoes=0;const SO_LE=new Set(['dadosAluno','dadosProfessor','meuPersonagem','perfilPublico','imagensTema','listarTemas','verFotos']);
 const chamar=(fn,...a)=>{
+ if(!SO_LE.has(fn))mqAcoes++;
  if(!NO_APP&&!mqVendo())return new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>{toast(e.message||String(e));no(e)}).chamarProf(fn,a,1));
  const cr=mqCred();return postApp({acao:fn,args:a,email:cr.email||'',token:cr.token||''}).then(r=>r.dados,e=>{if(!e.auth)toast(e.message);throw e})};
 /* Fotos: os dados chegam só com a referência ("foto:ID"); a imagem vem depois, em grupos de 4, e só quando aparece na tela.
@@ -569,7 +572,7 @@ const formPrimeiro=(msg)=>{const cr=mqCred();$('#ecorpo').innerHTML=`<form id="p
 const sairApp=()=>{esquecer();D=null;view='ficha';rasc=null;perfil=null;try{localStorage.removeItem('mq_cred');sessionStorage.removeItem('mq_entrou')}catch(e){}D=null;$('#entrada').hidden=false;document.body.classList.add('nolog');formApp()};
 document.addEventListener('submit',ev=>{const f=ev.target;
  if(f.id==='eform'){ev.preventDefault();const b=f.querySelector('button');b.disabled=true;b.textContent='Abrindo os portões…';
-  entrarApp(f.email.value.trim().toLowerCase(),f.senha.value).then(d=>{if(d&&d.tipo==='professor'){telaProf(d);return}try{sessionStorage.setItem('mq_entrou','1')}catch(e){}D=guardar(d);render();entrar()}).catch(e=>formApp(e.message));return}
+  entrarApp(f.email.value.trim().toLowerCase(),f.senha.value).then(d=>{if(d&&d.tipo==='professor'){telaProf(d);return}try{sessionStorage.setItem('mq_entrou','1')}catch(e){}D=guardar(d);render();entrar();depois(d)}).catch(e=>formApp(e.message));return}
  if(f.id==='pform'){ev.preventDefault();if(f.s1.value!==f.s2.value){toast('As duas senhas não são iguais.');return}const b=f.querySelector('button[type=submit]');b.disabled=true;b.textContent='Abrindo os portões…';
   const em=f.email.value.trim().toLowerCase();try{localStorage.setItem('mq_cred',JSON.stringify({email:em}))}catch(e){}
   primeiroApp(em,f.codigo.value,f.s1.value).then(d=>{try{sessionStorage.setItem('mq_entrou','1')}catch(e){}D=guardar(d);render();entrar();toast('Senha criada! Use-a nas próximas vezes.')}).catch(e=>formPrimeiro(e.message));return}
@@ -584,13 +587,16 @@ const boasVindas=d=>{let ja=false;try{ja=sessionStorage.getItem('mq_entrou')==='
  $('#ecorpo').innerHTML=`<div class="equem"><span class="eav">${d.foto&&temFoto(d.foto.aprovada)?fotoImg(d.foto.aprovada):desenharAvatar(e.avatar,{casa:e.casa})}</span><div><div class="eola">Bem-vindo de volta,</div><b>${esc(e.nick)}</b><div class="note">${e.casa?esc(e.casa):esc(TEMA.frase2)} · ${esc(e.turma)}</div></div>${brasao(e.casa,92,'ecasa')}</div><button class="btn g eb" id="eentrar">Iniciar MathQuest</button><p class="note eacc">Não é você? ${troca}</p>`;
  $('#eentrar').focus();verFotosTela()};
 const voltarLogin=msg=>{D=null;$('#entrada').hidden=false;document.body.classList.add('nolog');formApp(msg)};
+/* O servidor respondeu com a cópia rápida, que já tem algum tempo: busca de novo, sem o aluno esperar. 1 = lê tudo da planilha; 2 = outra tela da turma já está lendo, então espera por ela. */
+const depois=d=>{if(!d||!d._velho)return;const quem=mqCred().email;setTimeout(()=>{if(D&&mqCred().email===quem&&mqCred().token)atualizar(d._velho===1)},d._velho===1?200:8000+Math.random()*7000)};
 /* Busca os dados novos. Se já há dados na tela, troca só o que mudou. */
-const atualizar=()=>{const n=acoes,quem=mqCred().email;$('#atz').hidden=!D;
- return chamar('dadosAluno').finally(()=>{$('#atz').hidden=true}).then(d=>{
+const atualizar=vivo=>{const n=acoes,quem=mqCred().email;$('#atz').hidden=!D;
+ return chamar('dadosAluno',...(vivo===true?['vivo']:[])).finally(()=>{$('#atz').hidden=true}).then(d=>{
  if(mqCred().email!==quem||!mqCred().token)return;
  if(d.erro){esquecer();voltarLogin();return}
  if(d.tipo==='professor'){telaProf(d);return}
  if(D&&n!==acoes)return;
+ if(vivo===undefined)depois(d);
  const tinha=!!D,igual=tinha&&JSON.stringify(D)===JSON.stringify(d);D=guardar(d);
  if(!tinha){render();boasVindas(d);return}
  if(igual)return;
