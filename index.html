@@ -255,9 +255,9 @@ body.comtab .toast{bottom:84px}
 <div id="entrada" class="entrada" role="dialog" aria-modal="true" aria-labelledby="entt"><div class="ebox"><img class="eesc" src="" alt="" id="eesc"><h1 id="entt">MathQuest</h1><div id="ecorpo"><p class="eload">Abrindo os portões…</p></div><div id="einst" class="einst" hidden></div></div></div>
 <main id="main"><p class="load">Abrindo o grimório…</p></main>
 <div class="toast" id="toast" role="status"></div>
-<script>window.MQ_ALUNO=1</script>
+<script>window.MQ_ALUNO=1;</script>
 <script src="config.js"></script>
-<style>.perf{all:unset;cursor:pointer;display:inline-flex;align-items:center;font-weight:700}.perf:hover{text-decoration:underline}.perf:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:6px}</style>
+<style>.perf{all:unset;cursor:pointer;display:inline-flex;align-items:center;font-weight:700}.perf:hover{text-decoration:underline}.perf:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:6px}.toast{z-index:300}</style>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -271,9 +271,23 @@ const NO_APP=NO_PWA||!!window.MQ_ALUNO||!!window.MQ_PAINEL;
 window.mqVendo=()=>{try{return !!localStorage.getItem('mq_volta')}catch(e){return false}};
 const mqCred=()=>{try{return JSON.parse(localStorage.getItem('mq_cred')||'null')||{}}catch(e){return {}}};
 const ERROS_APP={senha:'E-mail ou senha incorretos.',semSenha:'Você ainda não criou sua senha. Toque em "Criar meu cadastro".',codigo:'E-mail ou código de acesso incorretos.',codTurma:'Código de acesso incorreto. Confira com o professor.',sessao:'Sua sessão expirou. Entre de novo.'};
-const postApp=(o)=>{const body=JSON.stringify(Object.assign({leve:1},o));
- return (window.MQ_POST?window.MQ_POST(body):NO_PWA?fetch(window.MQ_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(r=>r.json()):new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no).apiAluno(body)))
- .then(r=>{if(r.ok)return r;const e=new Error(ERROS_APP[r.erro]||r.erro);e.auth=r.erro in ERROS_APP;throw e},e=>{if(!('auth' in e)){e=new Error('Não consegui falar com o MathQuest. Verifique a internet.');e.auth=false;e.rede=true}throw e})};
+/* Quando muita gente entra junto, o Google recusa parte dos pedidos. A tela tenta de novo sozinha, com esperas sorteadas para a turma não voltar toda no mesmo segundo.
+   Só se repete o que é seguro repetir: leituras, gravações que dão o mesmo resultado, e as que levam um número próprio (rid), que o servidor não grava duas vezes. */
+const REPETE=new Set(['entrar','dadosAluno','dadosProfessor','perfilPublico','imagensTema','verFotos','meuPersonagem','listarTemas','cadastrar','pedirFeitico','lancar','salvarAvatar','enviarApresentacao','decidirPedido','definirGrupos','marcarMissao','salvarSlides']);
+const COM_RID=new Set(['cadastrar','pedirFeitico','lancar']);
+const ESPERAS=[1500,3000,6000,10000,15000];
+const _enviar=body=>window.MQ_POST?window.MQ_POST(body):NO_PWA?fetch(window.MQ_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(r=>r.json()):new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no).apiAluno(body));
+const postApp=(o)=>{const mestre=o.acao==='cadastrar'&&/^MESTRE-/i.test(String(o.codigo||'').trim()),repete=REPETE.has(o.acao)&&!mestre,extra={leve:1};
+ if(COM_RID.has(o.acao))extra.rid=Array.from({length:4},()=>Math.random().toString(36).slice(2,8)).join('');
+ const body=JSON.stringify(Object.assign(extra,o));
+ const denovo=n=>{if(o.acao!=='verFotos'&&o.acao!=='imagensTema'&&n<2)toast('Muita gente ao mesmo tempo. Tentando de novo…');
+  return new Promise(ok=>setTimeout(ok,ESPERAS[n]*(.6+Math.random()*.8))).then(()=>ir(n+1))};
+ const ir=n=>_enviar(body).then(r=>{if(!r||typeof r!=='object')throw new Error('vazio');return r}).then(r=>{if(r.ok)return r;
+   if(r.tente&&n<ESPERAS.length&&(r.tente===1||repete))return denovo(n);
+   const e=new Error(ERROS_APP[r.erro]||r.erro);e.auth=r.erro in ERROS_APP;if(r.tente)e.rede=true;throw e},
+  ()=>{if(repete&&n<ESPERAS.length&&navigator.onLine!==false)return denovo(n);
+   const e=new Error(navigator.onLine===false?'Sem internet. Verifique a conexão.':'Não consegui falar com o MathQuest. Verifique a internet e tente de novo em um minuto.');e.auth=false;e.rede=true;throw e});
+ return ir(0)};
 const guardarCred=(email,token)=>{try{localStorage.setItem('mq_cred',JSON.stringify({email,token}))}catch(e){}};
 /* O servidor descobre sozinho de qual professor (planilha) é cada e-mail ou código de turma. */
 const depoisLogin=email=>r=>{guardarCred(email,r.token);return r.tipo==='professor'?{tipo:'professor',painel:r.painel}:r.dados};
@@ -617,6 +631,7 @@ $('#hsair').hidden=false;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInst=e;mostrarInst()});
 addEventListener('appinstalled',()=>{promptInst=null;mostrarInst();toast('App instalado!')});
 if(NO_PWA)mostrarInst(new URLSearchParams(location.search).has('instalar'));
+else if(window.MQ_APPURL){urlAppSite=window.MQ_APPURL;mostrarInst()}
 else try{google.script.run.withSuccessHandler(u=>{urlAppSite=String(u||'');mostrarInst()}).withFailureHandler(()=>{}).enderecoApp()}catch(e){}
 carregar();
 }
