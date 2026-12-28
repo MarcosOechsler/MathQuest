@@ -1,6 +1,6 @@
 # App do MathQuest para o celular (PWA)
 
-O app que o aluno instala no celular tem as mesmas telas do site: ficha, feitiços, Salão, casas, grimórios dominados, avatar, foto e "Sobre mim". Ele fica hospedado no GitHub Pages, como o ChesSheets, e lê e grava na mesma planilha pela API do Apps Script.
+O app que o aluno instala no celular tem as mesmas telas do site: ficha, feitiços, Salão, casas, grimórios dominados, Corrida da Semana, avatar, foto e "Sobre mim". Ele fica hospedado no GitHub Pages, como o ChesSheets, e lê e grava na mesma planilha pela API do Apps Script.
 
 O painel do professor continua no site do Apps Script.
 
@@ -19,4 +19,4 @@ O aluno entra com **e-mail + senha**, igual no site. No primeiro acesso ele usa 
 - **iPhone (Safari):** abra o endereço, toque em **Compartilhar** e depois em **Adicionar à Tela de Início**.
 
 ## Atualizar o app depois
-Sempre que as telas mudarem, rode `python3 mathquest-apps-script/ferramentas/montar_app.py`. Depois envie de novo o `index.html`, o `professor.html` e o `sw.js` (e os ícones, se mudarem) para o GitHub. O `config.js` não é sobrescrito.
+Sempre que as telas mudarem, rode `python3 mathquest-apps-script/ferramentas/montar_app.py`. Depois envie de novo o `index.html`, o `professor.html`, o `corrida-dados.json` (desenhos do jogo) e o `sw.js` (e os ícones, se mudarem) para o GitHub. O `config.js` não é sobrescrito.
