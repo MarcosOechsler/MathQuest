@@ -1261,6 +1261,11 @@ const FLIPERAMA=(()=>{
 .cor.flj .pad{width:150px;height:150px;border-radius:50%;background:#33285a;position:relative;touch-action:none;margin:0 auto}
 .cor.flj .pad::before{content:"";position:absolute;inset:0;background:conic-gradient(from -45deg,#4a3b80 0 90deg,#3d3070 0 180deg,#4a3b80 0 270deg,#3d3070 0);border-radius:50%;opacity:.75}
 .cor.flj .pad i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:#d9b26a;pointer-events:none}
+.cor.flj .pad.setas{width:234px;height:186px;border-radius:0;background:none}.cor.flj .pad.setas::before{display:none}
+.cor.flj .pad.setas b{position:absolute;width:74px;height:58px;box-sizing:border-box;display:grid;place-items:center;border-radius:16px;background:#4a3b80;border:3px solid #d9b26a;pointer-events:none}
+.cor.flj .pad.setas b.on{background:#d9b26a}.cor.flj .pad.setas svg{width:32px;height:32px;fill:#ffe1a0}.cor.flj .pad.setas b.on svg{fill:#1b1430}
+.cor.flj .pad.setas .U{left:80px;top:0}.cor.flj .pad.setas .L{left:0;top:64px}.cor.flj .pad.setas .R{right:0;top:64px}.cor.flj .pad.setas .D{left:80px;bottom:0}
+.cor.flj .pad.setas .R svg{transform:rotate(90deg)}.cor.flj .pad.setas .D svg{transform:rotate(180deg)}.cor.flj .pad.setas .L svg{transform:rotate(270deg)}
 .cor.flj .arr{color:#c9c0e2;font:700 15px Nunito,sans-serif;text-align:center;padding:10px}
 @media(pointer:fine){.cor.flj .palco{width:min(100%,calc((100vh - 170px)*var(--razao)));margin:0 auto}.cor.flj .hud{width:min(100%,calc((100vh - 170px)*var(--razao)));margin:0 auto;box-sizing:border-box}}
 @media(pointer:coarse){.cor.flj.cheia .jogo{border-radius:0;justify-content:flex-start;gap:0}
@@ -1275,17 +1280,17 @@ const Fliperama=(()=>{
  const M=FLIPERAMA,J=M.J,TAU=Math.PI*2,ESC='#1b1430';
  const NOMES={corrida:'Corrida',tabuada:'Tabuada',sinais:'Sinais',expressao:'Expressões',funcoes:'Funções',pinball:'Pinball',labirinto:'Labirinto',arena:'Arena',memoria:'Memória',serpente:'Serpente',invasores:'Invasores',blocos:'Quebra-blocos'};
  const ORDEM=Object.keys(NOMES);
- /* tipo de comando: lados (dois botões), dir4 e dir8 (direcional), arrasta (dedo ou mouse), toque */
+ /* tipo de comando: lados (dois botões), dir4 (quatro botões de direção), dir8 (direcional), arrasta (dedo ou mouse), toque */
  const FICHA={
   tabuada:{tipo:'toque',ctl:0,como:'Digite o resultado antes que o meteoro chegue ao chão.',regra:'O meteoro dourado limpa a tela. Acertos seguidos multiplicam os pontos.',pc:'Teclado: digite os números. Backspace apaga.'},
   sinais:{tipo:'toque',ctl:0,como:'O resultado é positivo ou negativo? Responda antes que o monstro chegue.',regra:'Da fase 2 em diante, às vezes é preciso achar o valor.',pc:'Teclado: + e − para o sinal; 1, 2, 3 e 4 para os valores.'},
   expressao:{tipo:'toque',ctl:0,como:'Toque na operação que deve ser feita primeiro, até sobrar só o resultado.',regra:'Errar a ordem custa uma vida. Terminar rápido vale mais.',pc:'Clique na operação, ou use ← → e Enter.'},
   funcoes:{tipo:'toque',ctl:0,como:'Ajuste os números da função e lance: o gráfico tem de passar por todos os alvos.',regra:'Começa com retas e chega às parábolas. De primeira vale mais; errar custa 5 segundos.',pc:'Teclado: ← → escolhem o número, ↑ ↓ mudam o valor, Enter lança.'},
   pinball:{tipo:'lados',ctl:0,como:'Segure para carregar a mola e solte para lançar. Depois, o lado esquerdo e o direito da tela mexem as palhetas.',regra:'Os alvos amarelos do centro escolhem uma missão. A cada quatro missões, uma bola extra. Acenda M, A, T e H para multiplicar os pontos.',pc:'Teclado: ← e → mexem as palhetas. Segure e solte qualquer uma para lançar.'},
-  labirinto:{tipo:'dir4',ctl:170,como:'Pegue todos os cristais e fuja dos guardiões. O labirinto muda a cada fase.',regra:'O prisma brilhante deixa os guardiões com medo: aí é a sua vez de correr atrás.',pc:'Teclado: setas ou W, A, S, D.'},
+  labirinto:{tipo:'dir4',ctl:208,como:'Pegue todos os cristais e fuja dos guardiões. O labirinto muda a cada fase.',regra:'O prisma brilhante deixa os guardiões com medo: aí é a sua vez de correr atrás.',pc:'Teclado: setas ou W, A, S, D.'},
   arena:{tipo:'dir8',ctl:170,como:'Ande para não ser alcançado. O personagem atira sozinho no inimigo mais perto.',regra:'No fim de cada orda, escolha uma melhoria.',pc:'Teclado: setas ou W, A, S, D. Dá para andar na diagonal.'},
   memoria:{tipo:'toque',ctl:0,como:'Ache os pares antes que o tempo acabe. Fase completa dá mais tempo.',regra:'Nas fases pares, a conta combina com o resultado dela.',pc:'Clique nas cartas, ou use as setas e Enter.'},
-  serpente:{tipo:'dir4',ctl:170,como:'Coma as frutas para crescer. Não bata nas bordas, nas pedras nem em você.',regra:'A estrela vale mais quanto antes você pegar.',pc:'Teclado: setas ou W, A, S, D.'},
+  serpente:{tipo:'dir4',ctl:208,como:'Coma as frutas para crescer. Não bata nas bordas, nas pedras nem em você.',regra:'A estrela vale mais quanto antes você pegar.',pc:'Teclado: setas ou W, A, S, D.'},
   invasores:{tipo:'arrasta',ctl:70,como:'Arraste o dedo para mover a nave. Ela atira sozinha.',regra:'Acerte o cometa e pegue a caixa para atirar em dobro.',pc:'Mova o mouse ou use ← e →.'},
   blocos:{tipo:'arrasta',ctl:70,como:'Arraste o dedo para mover a raquete e quebre todos os blocos.',regra:'As cápsulas alargam a raquete, dividem a bola ou freiam o jogo.',pc:'Mova o mouse ou use ← e →.'}};
  const BONUS={"pinball": "a bola fica protegida por 15 segundos", "labirinto": "os guardiões ficam com medo", "arena": "uma vida de volta, ou mais 50 pontos se você já tiver todas", "memoria": "mais 10 segundos no relógio", "serpente": "a serpente encolhe", "invasores": "tiro em dobro", "blocos": "a raquete fica larga"};
@@ -1494,7 +1499,9 @@ const Fliperama=(()=>{
  const tipo=()=>FICHA[onde]&&FICHA[onde].tipo;
  const setDir=d=>{if(tipo()==='dir4'){if(d&&d!==dirA){dirA=d;manda(d)}return}if(d!==dirA){dirA=d;manda(d)}};
  const setLado=(k,on)=>{if(!!segura[k]===on)return;segura[k]=on;manda(on?k:k.toLowerCase())};
- const soltaTudo=()=>{teclas.clear();lados={};padId=null;arr=null;const t=tipo();if(t==='dir8'&&dirA!=='0'){dirA='0';fila.push('0')}else if(t==='dir4')dirA='';if(t==='lados')['E','D'].forEach(k=>{if(segura[k]){segura[k]=false;fila.push(k.toLowerCase())}});const i=el&&$f('.pad i');if(i)i.style.transform=''};
+ /* botão de direção apertado agora ('' = nenhum) */
+ const acende=k=>{if(el)el.querySelectorAll('.pad.setas b').forEach(b=>b.classList.toggle('on',b.className[0]===k))};
+ const soltaTudo=()=>{acende('');teclas.clear();lados={};padId=null;arr=null;const t=tipo();if(t==='dir8'&&dirA!=='0'){dirA='0';fila.push('0')}else if(t==='dir4')dirA='';if(t==='lados')['E','D'].forEach(k=>{if(segura[k]){segura[k]=false;fila.push(k.toLowerCase())}});const i=el&&$f('.pad i');if(i)i.style.transform=''};
  const TD={ArrowUp:'U',w:'U',W:'U',ArrowDown:'D',s:'D',S:'D',ArrowLeft:'L',a:'L',A:'L',ArrowRight:'R',d:'R',D:'R'};
  const oito=(x,y)=>String(!x&&!y?0:!x?(y<0?1:5):!y?(x>0?3:7):x>0?(y<0?2:4):(y<0?8:6));
  const tecla=e=>{if(!el||!el.isConnected||estado!=='jogo'||onde==='corrida'||e.ctrlKey||e.metaKey||e.altKey)return;const k=TD[e.key],on=e.type==='keydown',t=tipo();
@@ -1509,10 +1516,10 @@ const Fliperama=(()=>{
   else if(t==='lados'){if(k==='L')setLado('E',on);else if(k==='R')setLado('D',on)}
   else if(t==='arrasta'){if(k!=='L'&&k!=='R')return;alvoV=null;manda(teclas.has('L')&&!teclas.has('R')?'x0':teclas.has('R')&&!teclas.has('L')?'x272':'p')}};
  const noPalco=e=>{const r=$f('.jogo canvas').getBoundingClientRect(),j=J[s.id];return[(e.clientX-r.left)*j.W/r.width,(e.clientY-r.top)*j.H/r.height]};
- const direcao=e=>{const r=$f('.pad').getBoundingClientRect(),fora=!(r.width>0);let x,y;if(padId.x!==undefined){x=e.clientX-padId.x;y=e.clientY-padId.y}else{x=e.clientX-r.left-r.width/2;y=e.clientY-r.top-r.height/2}
+ const direcao=e=>{const r=$f('.pad').getBoundingClientRect(),fora=!(r.width>0);let x,y;if(padId.x!==undefined){x=e.clientX-padId.x;y=e.clientY-padId.y}else{x=e.clientX-r.left-r.width/2;y=e.clientY-r.top-r.height/2;/* os botões são mais largos do que altos */if(tipo()==='dir4')y*=80/64}
   const d=Math.hypot(x,y),i=$f('.pad i');if(i&&padId.x===undefined){const q=Math.min(1,46/(d||1));i.style.transform=`translate(${x*q}px,${y*q}px)`}
   if(d<(padId.x!==undefined?18:12)){if(tipo()==='dir8')setDir('0');return}
-  if(tipo()==='dir4'){setDir(Math.abs(x)>Math.abs(y)?(x>0?'R':'L'):(y>0?'D':'U'));if(padId.x!==undefined){padId.x=e.clientX;padId.y=e.clientY;dirA=''}}
+  if(tipo()==='dir4'){const k=Math.abs(x)>Math.abs(y)?(x>0?'R':'L'):(y>0?'D':'U');setDir(k);if(padId.x===undefined)acende(k);if(padId.x!==undefined){padId.x=e.clientX;padId.y=e.clientY;dirA=''}}
   else setDir(String((Math.round(Math.atan2(x,-y)/(Math.PI/4))+8)%8+1))};
  const baixo=e=>{if(estado!=='jogo'||!e.target.closest('.jogo')||e.target.closest('button'))return;e.preventDefault();if(s.modo==='escolha'||s.perg&&s.perg.f!=='volta')return;const t=tipo();
   if(BOT[s.id]){const[x,y]=noPalco(e),b=BOT[s.id](s).find(b=>x>=b.x-2&&x<b.x+b.w+2&&y>=b.y-3&&y<b.y+b.h+3);cursor=-1;if(b)manda(b.c);return}
@@ -1524,7 +1531,7 @@ const Fliperama=(()=>{
  const mouse=e=>{alvoV=Math.max(0,Math.min(272,Math.round(noPalco(e)[0])))};
  const move=e=>{if(estado!=='jogo'||!el||onde==='salao'||onde==='corrida')return;const t=tipo();if(t==='arrasta'){if(e.pointerType==='mouse'){if(e.target.closest&&e.target.closest('.jogo'))mouse(e)}else if(arr&&arr.id===e.pointerId){const r=$f('.jogo canvas').getBoundingClientRect(),v=arr.base+(e.clientX-arr.x)*272/r.width*1.25;alvoV=Math.max(0,Math.min(272,Math.round(v)));if(alvoV!==Math.round(v)){arr.base=alvoV;arr.x=e.clientX}}}
   else if(padId&&padId.id===e.pointerId)direcao(e)};
- const cima=e=>{if(!el)return;if(lados[e.pointerId]){const k=lados[e.pointerId];delete lados[e.pointerId];if(!Object.values(lados).includes(k))setLado(k,false)}if(arr&&arr.id===e.pointerId)arr=null;if(padId&&padId.id===e.pointerId){padId=null;if(tipo()==='dir8')setDir('0');else dirA='';const i=onde!=='salao'&&onde!=='corrida'&&$f('.pad i');if(i)i.style.transform=''}};
+ const cima=e=>{if(!el)return;if(lados[e.pointerId]){const k=lados[e.pointerId];delete lados[e.pointerId];if(!Object.values(lados).includes(k))setLado(k,false)}if(arr&&arr.id===e.pointerId)arr=null;if(padId&&padId.id===e.pointerId){padId=null;acende('');if(tipo()==='dir8')setDir('0');else dirA='';const i=onde!=='salao'&&onde!=='corrida'&&$f('.pad i');if(i)i.style.transform=''}};
  /* ---------- partida ---------- */
  const laco=t=>{if(estado!=='jogo')return;raf=requestAnimationFrame(laco);if(!ult)ult=t;acum=Math.min(acum+(t-ult),100);ult=t;let n=0;
   while(acum>=1000/60-.01){acum-=1000/60;n++;quadro++;
@@ -1568,7 +1575,7 @@ const Fliperama=(()=>{
  const dados=msg=>{el.querySelectorAll('.maq').forEach(b=>{b.querySelector('.dados').innerHTML=op.resumo(b.dataset.jogo)});$f('.premio').innerHTML=op.premio();$f('.topo').innerHTML=op.lider();$f('.geral').innerHTML=op.geral();$f('.aviso').innerHTML=msg?`<p class="err" role="alert">${esc(msg)} <button type="button" class="btn" data-a="recarregar">Tentar de novo</button></p>`:''};
  const abrir=id=>{onde=id;recado='';scrollTo(0,0);const v='<p class="volta"><button type="button" class="btn" data-a="salao">← Fliperama</button></p>';
   if(id==='corrida'){el.innerHTML=v+'<div class="acorrida"></div>';Corrida.montar($f('.acorrida'),op.corrida);return}
-  const j=J[id],F=FICHA[id];K=1;el.innerHTML=v+`<section class="cor flj" style="--prop:${j.W}/${j.H};--razao:${(j.W/j.H).toFixed(4)};--ctl:${F.ctl}px"><h2>${NOMES[id]}</h2><div class="jogo"><div class="hud"><span class="vd"></span><span class="fs"></span><span class="pts">0</span><button type="button" class="pz" aria-label="Pausar" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div><div class="palco"><canvas width="${j.W}" height="${j.H}" role="img" aria-label="${NOMES[id]}"></canvas><div class="conto" hidden></div><div class="sobre escolha" hidden></div><div class="sobre conta perg" hidden></div><div class="sobre menu"></div></div><div class="ctl">${/^dir/.test(F.tipo)?'<div class="pad"><i></i></div>':F.tipo==='arrasta'?'<div class="arr">Arraste o dedo aqui ou na tela</div>':''}</div></div>${M.PERG[id]?`<p class="dica"><b>Perguntas:</b> no meio do jogo aparecem contas e questões de lógica. Acertou, ganha ${fmt(M.PERG[id].pts)} pontos e um bônus: ${BONUS[id]}. Errou, não perde nada.</p>`:''}<p class="dica pc">${F.pc} P pausa.</p><div class="placar"></div></section>`;
+  const j=J[id],F=FICHA[id];K=1;el.innerHTML=v+`<section class="cor flj" style="--prop:${j.W}/${j.H};--razao:${(j.W/j.H).toFixed(4)};--ctl:${F.ctl}px"><h2>${NOMES[id]}</h2><div class="jogo"><div class="hud"><span class="vd"></span><span class="fs"></span><span class="pts">0</span><button type="button" class="pz" aria-label="Pausar" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div><div class="palco"><canvas width="${j.W}" height="${j.H}" role="img" aria-label="${NOMES[id]}"></canvas><div class="conto" hidden></div><div class="sobre escolha" hidden></div><div class="sobre conta perg" hidden></div><div class="sobre menu"></div></div><div class="ctl">${F.tipo==='dir4'?`<div class="pad setas">${['U','L','R','D'].map(k=>`<b class="${k}"><svg viewBox="0 0 24 24"><path d="M12 5 21 18H3z"/></svg></b>`).join('')}</div>`:F.tipo==='dir8'?'<div class="pad"><i></i></div>':F.tipo==='arrasta'?'<div class="arr">Arraste o dedo aqui ou na tela</div>':''}</div></div>${M.PERG[id]?`<p class="dica"><b>Perguntas:</b> no meio do jogo aparecem contas e questões de lógica. Acertou, ganha ${fmt(M.PERG[id].pts)} pontos e um bônus: ${BONUS[id]}. Errou, não perde nada.</p>`:''}<p class="dica pc">${F.pc} P pausa.</p><div class="placar"></div></section>`;
   cx=$f('.jogo canvas').getContext('2d');s=cena(id);inicio();placar();if((id==='arena'||id==='sinais')&&!corpo)carregarCorpo()};
  const sair=()=>{Corrida.parar();salao()};
  const clique=e=>{const m=e.target.closest('.maq');if(m){abrir(m.dataset.jogo);return}const b=e.target.closest('button');if(!b||!el.contains(b))return;const a=b.dataset.a,g=b.dataset.g;if(g){if(g==='ver')$f('.geral').scrollIntoView({block:'start',behavior:'smooth'});else{op.filtrar(g);$f('.geral').innerHTML=op.geral();const n=$f(`.geral [data-g="${g}"]`);if(n)n.focus({preventScroll:true})}return}if(a==='salao'){sair();return}if(a==='recarregar'&&onde==='salao'){op.recarregar();return}if(onde==='corrida'||onde==='salao')return;
