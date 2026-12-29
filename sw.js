@@ -1,6 +1,6 @@
 // Abre o app direto da cópia guardada no aparelho e busca a versão nova por trás (ela aparece na abertura seguinte).
 // Os dados do jogo não passam por aqui: vêm sempre do servidor.
-const CACHE = 'mathquest-2027.26';
+const CACHE = 'mathquest-2027.28';
 const ARQS = ['./', 'index.html', 'professor.html', 'config.js', 'corrida-dados.json', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting()));
