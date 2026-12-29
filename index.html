@@ -1163,17 +1163,18 @@ const FLIPERAMA=(()=>{
 
  /* ---------- Expressões: toque na operação que deve ser feita primeiro ---------- */
  {const MOD=[['a+b*c','a*b+c','a*b-c','(a+b)*c','A-b*c','A-b+c'],['a*b+c*d','A+b*c-d','(A-b)*c+d','A/b+c','a*(b+c)-d','A-b-c'],['A/b*c','(a+b)*(c-d)','A+(b-c)*d-e','a*b-A/c','A-(b+c)+d','A/(b+c)*d'],
-  ['a²+b*c','(a-b)²+c','a*b²-c','A-b²+c','(a+b)²-c*d','A/b+c²'],['a+b*(c-d)²','(a²-b)*c+d','a*(b+c*d)-e','((a+b)*c-d)/e','A-(b*c-d)+e','(A-b²)/c+d'],['a*(b²-c*d)+e','((A-b)/c+d)*e','A-(b-c)²*d+e','(a+b)²/c-d*e','A/(b*c)+(d-e)²']];
- const PR={'+':1,'-':1,'*':2,'/':2,'²':3},op=t=>typeof t==='string'&&PR[t]>0;
+  ['a²+b*c','R√+b*c','A-R√*c','(a-b)²+c','a*b²-c','A-b²+c','(a+b)²-c*d','A/b+c²'],['(R√+b)*c-d','a*R√-b²','a+b*(c-d)²','(a²-b)*c+d','a*(b+c*d)-e','((a+b)*c-d)/e','A-(b*c-d)+e','(A-b²)/c+d'],['(b²-R√)*c+d','a*(R√+b)-c²','a*(b²-c*d)+e','((A-b)/c+d)*e','A-(b-c)²*d+e','(a+b)²/c-d*e','A/(b*c)+(d-e)²']];
+ /* A raiz é guardada depois do número (9,'√'), como a potência (9,'²'); a tela é que desenha √9. */
+ const PR={'+':1,'-':1,'*':2,'/':2,'²':3,'√':3},op=t=>typeof t==='string'&&PR[t]>0,pot=t=>PR[t]===3;
  /* pode fazer esta operação agora? '' = pode; senão, a regra que faltou */
- const pode=(k,i)=>{const o=k[i],e=k[i-1],d=k[i+1],E=k[i-2],D=k[i+2];if(e===')'||o!=='²'&&d==='(')return'par';if(e==='²')return'pot';if(o==='²')return'';if(D==='²')return'pot';if(PR[o]===1&&(E==='*'||E==='/'||D==='*'||D==='/'))return'mul';
+ const pode=(k,i)=>{const o=k[i],e=k[i-1],d=k[i+1],E=k[i-2],D=k[i+2];if(e===')'||!pot(o)&&d==='(')return'par';if(pot(e))return'pot';if(pot(o))return'';if(pot(D))return'pot';if(PR[o]===1&&(E==='*'||E==='/'||D==='*'||D==='/'))return'mul';
   if(E==='-'&&PR[o]===1||E==='/'&&PR[o]===2||E==='*'&&o==='/'&&e%d)return'esq';return''};
- const faz=(k,i)=>{const o=k[i],a=k[i-1],b=k[i+1],r=o==='²'?a*a:o==='+'?a+b:o==='-'?a-b:o==='*'?a*b:a/b,n=k.slice(0,i-1).concat([r],k.slice(i+(o==='²'?1:2)));let m=true;while(m){m=false;for(let j=1;j<n.length-1;j++)if(n[j-1]==='('&&n[j+1]===')'){n.splice(j-1,3,n[j]);m=true;break}}return{n,r}};
+ const faz=(k,i)=>{const o=k[i],a=k[i-1],b=k[i+1],r=o==='²'?a*a:o==='√'?Math.sqrt(a):o==='+'?a+b:o==='-'?a-b:o==='*'?a*b:a/b,n=k.slice(0,i-1).concat([r],k.slice(i+(pot(o)?1:2)));let m=true;while(m){m=false;for(let j=1;j<n.length-1;j++)if(n[j-1]==='('&&n[j+1]===')'){n.splice(j-1,3,n[j]);m=true;break}}return{n,r}};
  const certo=k=>{while(k.length>1){let m=-1;for(let i=0;i<k.length;i++)if(op(k[i])&&!pode(k,i)&&(m<0||PR[k[i]]>PR[k[m]]))m=i;const z=faz(k,m);if(z.r<0||z.r>400||z.r!==Math.floor(z.r))return false;k=z.n}return true};
- const nova=s=>{const m=um(s,MOD[s.nivel<=6?s.nivel-1:entre(s,2,5)]);let k;for(let t=0;t<900;t++){k=[...m].map(c=>c>='a'&&c<='z'?entre(s,2,9):c==='A'?entre(s,10,60):c);if(certo(k))break;k=null}
+ const nova=s=>{const m=um(s,MOD[s.nivel<=6?s.nivel-1:entre(s,2,5)]);let k;for(let t=0;t<900;t++){k=[...m].map(c=>c>='a'&&c<='z'?entre(s,2,9):c==='A'?entre(s,10,60):c==='R'?Math.pow(entre(s,2,10),2):c);if(certo(k))break;k=null}
   k=k||[7,'+',3,'*',4];s.k=k;s.linhas=[];s.errou=false;const n=k.filter(op).length;s.total=s.resta=Math.max(420,540+n*330-s.nivel*45)};
- J.expressao={W:272,H:400,cmd:/^o\d{1,2}$/,op,pode,faz,
-  REGRA:{par:'Primeiro, o que está dentro dos parênteses.',pot:'A potência vem antes.',mul:'× e ÷ vêm antes de + e −.',esq:'Mesma força: faça da esquerda para a direita.',tempo:'O tempo acabou!'},
+ J.expressao={W:272,H:400,cmd:/^o\d{1,2}$/,op,pot,pode,faz,
+  REGRA:{par:'Primeiro, o que está dentro dos parênteses.',pot:'Potência e raiz vêm antes.',mul:'× e ÷ vêm antes de + e −.',esq:'Mesma força: faça da esquerda para a direita.',tempo:'O tempo acabou!'},
   novo(s){s.vidas=3;s.nivel=1;s.naFase=0;s.combo=0;s.espera=0;s.aviso=80;s.erro='';s.nErro=0;s.ult=-1;nova(s)},
   comando(s,c){const i=+c.slice(1);if(s.espera>0||s.aviso>0||!op(s.k[i]))return;s.perguntas++;const e=pode(s.k,i);if(e){s.vidas--;s.combo=0;s.errou=true;s.erro=e;s.nErro=200;s.ult=i;s.ev='dano';if(s.vidas<=0)s.modo='fim';return}
    s.acertos++;s.combo++;s.nErro=0;s.pts+=10*mult(s);s.linhas.push(s.k);s.k=faz(s.k,i).n;s.ev='ponto';if(s.k.length===1){s.pts+=(s.errou?10:30)+Math.floor(30*s.resta/s.total)+5*s.nivel;s.espera=80;s.ev='acerto'}},
@@ -1226,7 +1227,7 @@ const FLIPERAMA=(()=>{
  /* Repete uma partida inteira. evs = [[passo, comando], ...] em ordem. Devolve o estado final. */
  const simular=(id,semente,evs)=>{const s=novo(id,semente);let i=0;while(s.modo!=='fim'){let c=null;while(i<evs.length&&evs[i][0]===s.t){(c=c||[]).push(evs[i][1]);i++}if(!c&&i>=evs.length&&s.modo==='escolha'&&!s.perg)break;passo(s,c)}return s};
  const valido=(id,c)=>!!J[id]&&(/^r[0-2]$/.test(String(c))||J[id].cmd.test(String(c)));
- return{V:4,J,PERG,VOLTA,novo,passo,pontos,simular,valido}})();
+ return{V:5,J,PERG,VOLTA,novo,passo,pontos,simular,valido}})();
 </script>
 
 <style>
@@ -1430,9 +1431,11 @@ const Fliperama=(()=>{
  /* ---------- jogos de matemática ----------
     BOT: os botões desenhados na tela (comando, posição, texto). O toque e o desenho usam a mesma lista. */
  const N=n=>(n<0?'−':'')+String(Math.abs(n)).replace('.',','),SINOP={'+':'+','-':'−','*':'×','/':'÷'};
- const chips=k=>{const W=t=>typeof t==='number'?13*N(t).length+(t<0?16:0)+4:t==='²'?26:J.expressao.op(t)?36:11,l=[[]];let w=0;const tot=k.reduce((a,t)=>a+W(t),0),meio=tot>262?tot/2:1e9;
-  k.forEach((t,i)=>{if(l.length===1&&w>=meio-14&&J.expressao.op(t)&&t!=='²'){l.push([]);w=0}l[l.length-1].push({t,i,w:W(t)});w+=W(t)});
-  const r=[];l.forEach((q,n)=>{const T=q.reduce((a,o)=>a+o.w,0);let x=136-T/2;q.forEach(o=>{r.push({t:o.t,i:o.i,x,w:o.w,y:(l.length>1?182:208)+n*54});x+=o.w})});return r};
+ /* Potência e raiz são um botão só, com o número dentro (b). Se a base ainda é um parêntese, o botão é só o expoente. */
+ const chips=k0=>{const E=J.expressao,k=[];k0.forEach((t,i)=>{const a=k0[i-1];if(E.pot(t)&&typeof a==='number'){k.pop();k.push({t,i,b:N(a)})}else k.push({t,i})});
+  const W=({t,b})=>b!==undefined?Math.max(48,13*b.length+(t==='√'?38:34)):typeof t==='number'?13*N(t).length+(t<0?16:0)+4:t==='²'?28:E.op(t)?36:11,l=[[]];let w=0;const tot=k.reduce((a,t)=>a+W(t),0),meio=tot>262?tot/2:1e9;
+  k.forEach(o=>{if(l.length===1&&w>=meio-14&&E.op(o.t)&&!E.pot(o.t)){l.push([]);w=0}l[l.length-1].push(Object.assign({w:W(o)},o));w+=W(o)});
+  const r=[];l.forEach((q,n)=>{const T=q.reduce((a,o)=>a+o.w,0);let x=136-T/2;q.forEach(o=>{r.push({t:o.t,i:o.i,b:o.b,x,w:o.w,y:(l.length>1?182:208)+n*54});x+=o.w})});return r};
  const BOT={
   tabuada:()=>[1,2,3,4,5,'z',6,7,8,9,0].map((d,i)=>({c:d==='z'?'z':'n'+d,x:3+i%6*44.6,y:266+Math.floor(i/6)*66,w:42,h:d==='z'?129:63,t:d==='z'?'⌫':String(d)})),
   sinais:s=>s.q?s.q.ops.map((t,i)=>s.q.valor?{c:'o'+i,x:6+i%2*132,y:212+Math.floor(i/2)*62,w:128,h:56,t}:{c:'o'+i,x:6+i*132,y:216,w:128,h:78,t}):[],
@@ -1457,12 +1460,15 @@ const Fliperama=(()=>{
   cabe(c,q.txt+(q.valor?' = ?':''),136,181,32,250,'#fff');
   BOT.sinais(s).forEach((b,i)=>{const c1=fim?(i===q.certa?'#2f8f5b':i===q.resp?'#a8324e':'#2a2147'):q.valor?'#3a2e63':i?'#7a3350':'#2c6a63';botao(c,b,c1,0,26)});
   if(fim&&!ok)linhas(c,(q.resp<0?'O tempo acabou. ':'')+q.por,136,q.valor?364:344,15,250,'#ffe1a0');else if(!q.valor)txt(c,'O resultado é…',136,322,15,'#a498cf')};
- const semNeg=k=>k.map((t,i)=>typeof t==='number'?(t<0&&i?'('+N(t)+')':N(t)):SINOP[t]?' '+SINOP[t]+' ':t).join('');
+ const semNeg=k=>k.map((t,i)=>t==='√'?'':typeof t==='number'?(k[i+1]==='√'?'√':'')+(t<0&&i?'('+N(t)+')':N(t)):SINOP[t]?' '+SINOP[t]+' ':t).join('');
  D.expressao=(c,s)=>{poeFundo(c,fundo('expressao',1,272,400,x=>{x.fillStyle='#6a4a2c';x.fillRect(0,0,272,400);x.fillStyle='#1f4537';x.fillRect(6,46,260,348);x.fillStyle='rgba(255,255,255,.03)';for(let i=0;i<9;i++)x.fillRect(6,60+i*38,260,10)}),272,400);
   rosto(c,25,23,16);const f=Math.max(0,s.resta/s.total);ret(c,'#2e1f12',50,18,212,10,5);ret(c,f<.25?'#ff6b7d':'#ffd36b',50,18,212*f,10,5);
   const h=s.linhas.slice(-4);h.forEach((k,i)=>{c.globalAlpha=.45+.12*i;cabe(c,semNeg(k),136,66+i*22,16,244,'#fff')});c.globalAlpha=1;
-  if(s.aviso>0&&!s.linhas.length)faixa(c,'Fase '+s.nivel,272,208);else{const L=chips(s.k),ops=L.filter(o=>J.expressao.op(o.t));L.forEach(o=>{const mx=o.x+o.w/2;if(J.expressao.op(o.t)){const er=s.nErro>0&&s.ult===o.i&&s.erro!=='tempo',sel=ops[cursor]===o;bola(c,'#0f2a20',mx,o.y+2,o.w/2-2);bola(c,er?'#c23b57':'#ffd36b',mx,o.y,o.w/2-2);if(sel){c.strokeStyle='#fff';c.lineWidth=2.5;c.stroke()}txt(c,o.t==='²'?'x²':SINOP[o.t],mx,o.y+1,o.t==='²'?12:24,er?'#fff':ESC)}else txt(c,typeof o.t==='number'?(o.t<0&&o.i?'('+N(o.t)+')':N(o.t)):o.t,mx,o.y+1,s.k.length===1?40:24,s.k.length===1?'#8ee6c1':'#fff')})}
-  if(s.nErro>0){ret(c,'#5a2036',14,296,244,46,10);linhas(c,J.expressao.REGRA[s.erro],136,320,14,228,'#fff')}else if(s.nivel<3){txt(c,'Toque na operação que vem primeiro',136,306,13.5,'#bfe0d0');txt(c,'1º ( )   2º x²   3º × ÷   4º + −',136,330,15,'#ffe1a0')}if(s.combo>=5)txt(c,'×'+Math.min(5,1+Math.floor(s.combo/5)),240,372,22,'#ffd36b')};
+  if(s.aviso>0&&!s.linhas.length)faixa(c,'Fase '+s.nivel,272,208);else{const L=chips(s.k),ops=L.filter(o=>J.expressao.op(o.t));L.forEach(o=>{const mx=o.x+o.w/2;if(J.expressao.op(o.t)){const er=s.nErro>0&&s.ult===o.i&&s.erro!=='tempo',sel=ops[cursor]===o;cr=er?'#fff':ESC,m=o.b!==undefined,oy=o.t==='²'&&!m?o.y-9:o.y,H=m?44:o.w-4,pil=(cor,y)=>ret(c,cor,o.x+2,y-H/2,o.w-4,H,H/2);pil('#0f2a20',oy+2);pil(er?'#c23b57':'#ffd36b',oy);if(sel){c.strokeStyle='#fff';c.lineWidth=2.5;c.stroke()}
+   if(!m)txt(c,o.t==='²'?'2':SINOP[o.t],mx,oy+1,o.t==='²'?16:24,cr);
+   else if(o.t==='²'){const L=13*o.b.length;txt(c,o.b,mx-4,oy+2,24,cr);txt(c,'2',mx+L/2+2,oy-8,14,cr)}
+   else{const L=13*o.b.length,x=mx-L/2+4;txt(c,o.b,mx+6,oy+3,24,cr);c.strokeStyle=cr;c.lineWidth=2.4;c.lineJoin='round';c.beginPath();c.moveTo(x-13,oy+3);c.lineTo(x-9,oy+1);c.lineTo(x-5,oy+12);c.lineTo(x,oy-12);c.lineTo(x+L+3,oy-12);c.stroke()}}else txt(c,typeof o.t==='number'?(o.t<0&&o.i?'('+N(o.t)+')':N(o.t)):o.t,mx,o.y+1,s.k.length===1?40:24,s.k.length===1?'#8ee6c1':'#fff')})}
+  if(s.nErro>0){ret(c,'#5a2036',14,296,244,46,10);linhas(c,J.expressao.REGRA[s.erro],136,320,14,228,'#fff')}else if(s.nivel<3){txt(c,'Toque na operação que vem primeiro',136,306,13.5,'#bfe0d0');txt(c,'1º ( )   2º potência e raiz',136,328,15,'#ffe1a0');txt(c,'3º × ÷   4º + −',136,350,15,'#ffe1a0')}if(s.combo>=5)txt(c,'×'+Math.min(5,1+Math.floor(s.combo/5)),240,372,22,'#ffd36b')};
  const lei=(s)=>{const q=[],t=(v,x)=>{if(!v)return;const m=Math.abs(v);q.push((q.length?(v<0?' − ':' + '):v<0?'−':'')+(x&&m===1?'':N(m))+x)};if(s.quad){t(s.p.a,'x²');t(s.p.b,'x');t(s.p.c,'')}else{t(s.p.a,'x');t(s.p.b,'')}return'f(x) = '+(q.join('')||'0')};
  D.funcoes=(c,s)=>{const j=J.funcoes,U=j.U,X=x=>j.OX+x*U,Y=y=>j.OY-y*U;poeFundo(c,fundo('funcoes',1,272,400,x=>{ceu(x,272,400,53);x.fillStyle='#1b1533';x.fillRect(0,268,272,132);x.lineWidth=1;for(let i=-6;i<=6;i++){x.strokeStyle='#352a5e';x.beginPath();x.moveTo(X(i),4);x.lineTo(X(i),264);x.moveTo(6,Y(i));x.lineTo(266,Y(i));x.stroke()}x.strokeStyle='#a498cf';x.lineWidth=1.8;x.beginPath();x.moveTo(X(0),4);x.lineTo(X(0),264);x.moveTo(6,Y(0));x.lineTo(266,Y(0));x.stroke();for(const i of[-5,-4,-3,-2,-1,1,2,3,4,5]){txt(x,N(i),X(i),Y(0)+8,8.5,'#c9c0e2');txt(x,N(i),X(0)-7,Y(i),8.5,'#c9c0e2')}txt(x,'x',262,Y(0)-8,11,'#ffe1a0');txt(x,'y',X(0)+8,10,11,'#ffe1a0')}),272,400);
   if(s.traco){const q=s.traco,m=s.voo>0?-6.5+13*s.voo/j.VOO:6.5;c.save();c.beginPath();c.rect(0,0,272,268);c.clip();c.strokeStyle=s.voo||s.espera?'#ffd36b':'rgba(255,211,107,.4)';c.lineWidth=s.voo||s.espera?3:2;c.setLineDash(s.voo||s.espera?[]:[5,4]);c.beginPath();for(let x=-6.5;x<=m;x+=.1)c[x===-6.5?'moveTo':'lineTo'](X(x),Y(j.f(q,x)));c.stroke();c.setLineDash([]);if(s.voo>0){const y=j.f(q,m);if(y<7&&y>-7)rosto(c,X(m),Y(y),10)}c.restore()}
