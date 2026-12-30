@@ -2677,7 +2677,7 @@ return{montar}};
 {
 let CFG=null;let D=null,view='lanc',perfil=null,perfilDe='hall',turma=null,marks={},busca='',PER=null,rascP=null,qrTurma='',qrClaro=true,grpMud={},grpTurma='',grpSel=new Set(),grpAlvo='',alTurma='';
 /* Abas do topo: categorias na primeira linha e as telas da categoria aberta na segunda. Tocar na categoria abre a primeira tela dela. */
-const ABAS=()=>D.supremo?[['Professores',{profs:'Professores do MathQuest'}]]:[['Lançamentos',{lanc:'Atividades',fila:'Pedidos'}],['Alunos',{alunos:'Lista de alunos',fotos:'Fotos',online:'Quem está online'}],['Aplicativo',{hall:TEMA.salao,cla:'Disputa '+dosGrupos(),dom:dominados()}],['Fliperama',{corrida:'Resultados da semana',jogar:'Jogar'}],['Configurações',{qr:'QR code',eu:'Meu personagem',temas:'Temas',config:'Configurações gerais'}]];
+const ABAS=()=>D.supremo?[['Professores',{profs:'Professores do MathQuest'}]]:[['Lançamentos',{lanc:'Atividades',fila:'Pedidos'}],['Alunos',{alunos:'Lista de alunos',fotos:'Fotos',online:'Quem está online'}],['Aplicativo',{hall:TEMA.salao,cla:'Disputa '+dosGrupos(),dom:dominados()}],['Fliperama',{corrida:'Resultados da semana',jogar:'Jogar'}],['Configurações',{eu:'Meu personagem',temas:'Temas',config:'Configurações gerais'}],['QR code',{qr:'QR code de acesso'}]];
 const SAIR='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>';
 let menuEra='';
 const menuPintar=(atual,cnt)=>{const n=k=>k?`<span class="n">${k}</span>`:'',A=ABAS(),da=A.find(([,t])=>atual in t)||A[0],T=Object.entries(da[1]);
