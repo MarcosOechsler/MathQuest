@@ -235,18 +235,23 @@ body.nolog{overflow:hidden}body.nolog #nav{display:none}
 </style></head>
 <body>
 <style>
-.hb{display:flex;align-items:center;gap:10px;border:0;background:var(--gold);color:#241b3a;font:800 15px Nunito,sans-serif;padding:8px 14px;border-radius:12px;min-height:44px;cursor:pointer}
-.hb i{display:grid;gap:4px}.hb i b{display:block;width:20px;height:3px;border-radius:2px;background:#241b3a}
-header{position:relative;padding-bottom:14px}
-#menu{position:absolute;right:max(4vw,16px);top:calc(100% - 6px);z-index:20;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.25);padding:6px;min-width:260px;display:grid}
-#menu[hidden]{display:none}
-#menu button{all:unset;cursor:pointer;padding:12px 14px;border-radius:10px;font:700 15px Nunito,sans-serif;display:flex;justify-content:space-between;gap:12px}
-#menu button:hover,#menu button:focus-visible{background:color-mix(in srgb,var(--gold) 25%,transparent)}
-#menu button[aria-current=page]{background:var(--deep);color:#fff}
-#menu .n{background:var(--no);color:#fff;border-radius:999px;padding:0 8px;font-size:13px}
-.secao{color:#d8d2e6;font:700 15px Nunito,sans-serif;margin-top:6px}
+header{padding-bottom:12px}
+#menu{display:block;overflow:visible;margin-top:10px}
+#menu .cats{display:flex;flex-wrap:wrap;gap:2px 4px;border-bottom:1px solid #ffffff2e}
+#menu .subs{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#menu button{display:flex;align-items:center;gap:8px}
+#menu .cats button{font-size:17px;font-weight:800;padding:10px 16px;margin-bottom:-1px;border-radius:10px 10px 0 0}
+#menu .cats button[aria-current]{color:var(--gold);border-color:var(--gold)}
+#menu .subs button{border:1px solid #ffffff3d;border-radius:999px;padding:7px 16px;min-height:40px}
+#menu .subs button[aria-current=page]{background:var(--gold);border-color:var(--gold);color:#241b3a}
+#menu button:hover{background-color:#ffffff1f;color:#fff}
+#menu .subs button[aria-current=page]:hover{background:var(--gold);color:#241b3a}
+#menu .n{background:var(--no);color:#fff;border-radius:999px;padding:0 8px;font-size:13px;line-height:20px}
+#menu .cats .sair{margin-left:auto;padding:10px 12px}
+.secao{color:#d8d2e6;font:700 15px Nunito,sans-serif}
+@media (max-width:640px){#secao{display:none}#menu{margin-top:4px}#menu .cats{gap:0}#menu .cats button{font-size:15px;padding:6px 8px;min-height:40px;gap:5px}#menu .cats .sair{padding:6px 8px}#menu .n{padding:0 6px;font-size:12px}#menu .subs{gap:6px;margin-top:10px}#menu .subs button{font-size:14px;padding:5px 12px;min-height:38px}}
 </style>
-<header><div class="top"><h1>MathQuest</h1><button class="hb" id="hb" aria-expanded="false" aria-controls="menu"><i><b></b><b></b><b></b></i>Menu<span id="hbn"></span></button></div><div class="secao"><span id="secao">Painel do professor</span> <small id="atz" role="status" hidden>· Atualizando…</small></div><nav id="menu" aria-label="Seções" hidden></nav></header>
+<header><div class="top"><h1>MathQuest</h1><div class="secao"><small id="atz" role="status" hidden>Atualizando… · </small><span id="secao">Painel do professor</span></div></div><nav id="menu" aria-label="Seções"></nav></header>
 <main id="main"><p class="load">Carregando…</p></main>
 <div class="toast" id="toast" role="status"></div>
 <script>window.MQ_PAINEL=1;window.MQ_H="";window.MQ_URL="index.html";</script>
@@ -2671,7 +2676,13 @@ return{montar}};
 <script>
 {
 let CFG=null;let D=null,view='lanc',perfil=null,perfilDe='hall',turma=null,marks={},busca='',PER=null,rascP=null,qrTurma='',qrClaro=true,grpMud={},grpTurma='',grpSel=new Set(),grpAlvo='',alTurma='';
-const VIEWS=()=>({lanc:'Lançamento rápido',fila:'Pedidos de '+habUm(),fotos:'Fotos dos alunos',online:'Quem está online',corrida:'Fliperama',jogar:'Jogar no Fliperama',alunos:'Alunos',hall:TEMA.salao,cla:'Disputa '+dosGrupos(),dom:dominados(),qr:'QR code de acesso',eu:'Meu personagem',temas:'Temas prontos',config:'Configurações',profs:'Professores do MathQuest',sair:'Sair'});
+/* Abas do topo: categorias na primeira linha e as telas da categoria aberta na segunda. Tocar na categoria abre a primeira tela dela. */
+const ABAS=()=>D.supremo?[['Professores',{profs:'Professores do MathQuest'}]]:[['Lançamentos',{lanc:'Atividades',fila:'Pedidos'}],['Alunos',{alunos:'Lista de alunos',fotos:'Fotos',online:'Quem está online'}],['Aplicativo',{hall:TEMA.salao,cla:'Disputa '+dosGrupos(),dom:dominados()}],['Fliperama',{corrida:'Resultados da semana',jogar:'Jogar'}],['Configurações',{qr:'QR code',eu:'Meu personagem',temas:'Temas',config:'Configurações gerais'}]];
+const SAIR='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>';
+let menuEra='';
+const menuPintar=(atual,cnt)=>{const n=k=>k?`<span class="n">${k}</span>`:'',A=ABAS(),da=A.find(([,t])=>atual in t)||A[0],T=Object.entries(da[1]);
+ const h=`<div class="cats">${A.map(a=>`<button data-cat data-v="${Object.keys(a[1])[0]}" ${a===da?'aria-current="true"':''}>${esc(a[0])}${n(Object.keys(a[1]).reduce((s,k)=>s+cnt(k),0))}</button>`).join('')}${window.MQ_PAINEL?`<button class="sair" data-v="sair" title="Sair" aria-label="Sair">${SAIR}</button>`:''}</div>${T.length>1?`<div class="subs">${T.map(([k,v])=>`<button data-v="${k}" ${k===atual?'aria-current="page"':''}>${esc(v)}${n(cnt(k))}</button>`).join('')}</div>`:''}`;
+ if(h===menuEra)return;menuEra=h;const m=$('#menu'),f=document.activeElement,foco=m.contains(f)?(f.hasAttribute('data-cat')?'[data-cat]':':not([data-cat])')+`[data-v="${f.dataset.v}"]`:'';m.innerHTML=h;if(foco){const b=m.querySelector(foco);if(b)b.focus()}};
 const curto=a=>a.replace('Duelo Kahoot ','Duelo ').replace('Presença (participação, dúvidas)','Presença');
 V.lanc=D=>{const al=D.alunos.filter(a=>a.turma===turma);
 if(!D.botoes.length)return`<div class="card"><h3>Nenhuma atividade para lançar</h3><p>Cadastre as atividades que dão XP na <b>Tabela de XP</b> e marque <b>Botão no lançamento</b> nas que devem aparecer aqui.</p><button class="btn g" data-ir="config">Abrir Configurações</button></div>`;
@@ -2787,7 +2798,7 @@ const ENT={xp:[['atividade','Atividade','text'],['limite','Limite','limites'],['
  get feiticos(){return[['nome',TEMA.hab,'text'],['efeito','Efeito','text'],['custo',`Custo (${moeda()})`,'number']]},
  titulos:[['nome','Título','text'],['niveis','XP para chegar em cada nível','niveis']],
  missoes:[['missao','Missão','text'],['conteudo','Conteúdo','text'],['semana','Semana','text']]};
-const TIT={xp:['Tabela de XP','As atividades que dão XP. As marcadas como botão aparecem no Lançamento rápido.'],get feiticos(){return[TEMA.habs,`O que os alunos podem pedir com ${moeda()}.`]},titulos:['Títulos dos níveis','Do primeiro ao último. O nível 1 começa em 0 e cada nível precisa de mais XP que o anterior.'],get missoes(){return[`Conteúdos (${TEMA.conts})`,`A lista de conteúdos do ano, na ordem. O status você marca em ${dominados()}.`]}};
+const TIT={xp:['Tabela de XP','As atividades que dão XP. As marcadas como botão aparecem em Lançamentos > Atividades.'],get feiticos(){return[TEMA.habs,`O que os alunos podem pedir com ${moeda()}.`]},titulos:['Títulos dos níveis','Do primeiro ao último. O nível 1 começa em 0 e cada nível precisa de mais XP que o anterior.'],get missoes(){return[`Conteúdos (${TEMA.conts})`,`A lista de conteúdos do ano, na ordem. O status você marca em ${dominados()}.`]}};
 const cfgLer=sec=>{const f=document.querySelector(`form[data-cfg="${sec}"]`);if(!f)return;CFG[sec]=[...f.querySelectorAll('.cfr')].map(tr=>{const o={n:tr.dataset.n};tr.querySelectorAll('[data-k]').forEach(i=>{o[i.dataset.k]=i.type==='checkbox'?i.checked:i.value});if(sec==='titulos')o.niveis=[...tr.querySelectorAll('[data-nivel]')].map(i=>({nivel:+i.dataset.nivel,xp:i.value.trim()}));if(sec==='casas'){const a=CFG.casas[+tr.dataset.i]||{};o.alunos=a.alunos}return o})};
 /* Habilidades do tema em uso que não estão na lista (as que ele acabou de trazer já contam) */
 const cfgFaltam=()=>{const tem=new Set(CFG.feiticos.map(f=>String(f.nome).trim().toLowerCase()));return(D.config.feiticosNovos||[]).filter(f=>!tem.has(f.nome.toLowerCase()))};
@@ -2874,9 +2885,8 @@ const perfilComAcoes=P=>{let h=V.perfil(P);if(perfilDe==='alunos')h=h.replace(/(
  const L=[['foto','Foto',temFoto(P.foto)],['texto','Apresentação',P.apresentacao]].filter(x=>x[2]);if(P.prof||!P.pid||!L.length)return h;
  const c=`<section class="card" style="margin-top:16px"><h3>Moderação</h3><p class="note">Se quebrar as regras, remova aqui. Só você vê esta parte.</p>${L.map(([k,n])=>`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"><b style="min-width:110px">${n}</b><button class="btn" data-tirar="${k}">Só remover</button>${D.multa?`<button class="btn no" data-tirar="${k}|1">Remover e tirar ${D.multa} XP</button>`:''}</div>`).join('')}</section>`;
  return h.replace('<div class="grid"',()=>c+'<div class="grid"')};
-const render=()=>{const naBusca=!!document.activeElement&&document.activeElement.id==='busca';if(D.supremo)view='profs';else if(view==='profs')view='lanc';usarTema(D.tema,D.casas);const cnt=k=>k==='fila'?D.pendentes.length:k==='fotos'?D.fotos.length:k==='corrida'?D.corridaPend||0:0,tot=cnt('fila')+cnt('fotos')+cnt('corrida'),atual=view==='perfil'?'hall':view;
-$('#menu').innerHTML=Object.entries(VIEWS()).filter(([k])=>(D.supremo?k==='profs'||k==='sair':k!=='profs')&&(k!=='sair'||window.MQ_PAINEL)).map(([k,v])=>`<button data-v="${k}" ${k===atual?'aria-current="page"':''}><span>${esc(v)}</span>${cnt(k)?`<span class="n">${cnt(k)}</span>`:''}</button>`).join('');
-$('#hbn').innerHTML=tot?`<span class="tag" style="background:var(--no);color:#fff">${tot}</span>`:'';$('#secao').textContent=(D.supremo?'Conta suprema · ':'Painel do professor · ')+VIEWS()[atual];$('#main').className=view==='perfil'?temaCasa(perfil.casa):'';const jogando=view==='jogar'&&!!$('#fliper');/* dados novos não derrubam a partida */if(!jogando){Fliperama.parar();$('#main').innerHTML=view==='perfil'?perfilComAcoes(perfil):view==='dom'?V.dom(D,true):view==='cla'?V.cla(D)+`<p><button class="btn" data-ir="config">✏️ Editar ${esc(gPlural())}, logo e tema</button></p>`:V[view](D);if(view==='jogar')FLIPER.montar($('#fliper'))}
+const render=()=>{const naBusca=!!document.activeElement&&document.activeElement.id==='busca';if(D.supremo)view='profs';else if(view==='profs')view='lanc';usarTema(D.tema,D.casas);const cnt=k=>k==='fila'?D.pendentes.length:k==='fotos'?D.fotos.length:k==='corrida'?D.corridaPend||0:0,atual=view==='perfil'?perfilDe:view;
+menuPintar(atual,cnt);$('#secao').textContent=D.supremo?'Conta suprema':'Painel do professor';$('#main').className=view==='perfil'?temaCasa(perfil.casa):'';const jogando=view==='jogar'&&!!$('#fliper');/* dados novos não derrubam a partida */if(!jogando){Fliperama.parar();$('#main').innerHTML=view==='perfil'?perfilComAcoes(perfil):view==='dom'?V.dom(D,true):view==='cla'?V.cla(D)+`<p><button class="btn" data-ir="config">✏️ Editar ${esc(gPlural())}, logo e tema</button></p>`:V[view](D);if(view==='jogar')FLIPER.montar($('#fliper'))}
  const b=$('#busca');if(b&&naBusca){b.focus();b.setSelectionRange(b.value.length,b.value.length)}if(view==='alunos')grpPintar();pedirFotos()};
 /* O painel abre com a cópia rápida e, logo em seguida, confere a planilha de verdade. Se o professor estiver no meio de algo, só avisa. */
 let novos=null;
@@ -2893,18 +2903,16 @@ const iniciar=pronto=>(pronto?Promise.resolve(pronto):chamar('dadosProfessor')).
  $('#main').innerHTML=`<p class="err">${esc(e.message||e)}</p>${window.MQ_PAINEL?`<p><a class="btn" href="${esc(window.MQ_URL||'index.html')}" target="_top" style="text-decoration:none;display:inline-block">Voltar para a entrada</a></p>`:''}`});
 if(window.MQ_PAINEL&&window.MQ_H){postApp({acao:'trocaPainel',h:window.MQ_H},'').then(r=>{guardarCred(r.email,r.token);iniciar(r.dados)}).catch(()=>{mqCred().token?iniciar():semLogin()})}
 else if(window.MQ_PAINEL&&!mqCred().token)semLogin();else iniciar();
-const fecharMenu=()=>{$('#menu').hidden=true;$('#hb').setAttribute('aria-expanded','false')};
 {const PERFS={};ligarVoltar({raiz:()=>!D?'e':(D.supremo?'s|':mqVendo()?'v|':'p|')+(mqCred().email||''),
  lugar:()=>{if(!D)return'entrada';if(view==='perfil'&&perfil){PERFS[perfil.pid]=perfil;return'perfil:'+perfil.pid}return view+(view==='jogar'&&Fliperama.lugar()?'/'+Fliperama.lugar():'')},
  ir:k=>{if(!D)return;const f=k.split('/');if(f[0]==='jogar'&&view==='jogar'){Fliperama.ir(f[1]);return}
   lerTudoCfg();if(k.startsWith('perfil:')){perfil=PERFS[k.slice(7)]||perfil;view=perfil?'perfil':'hall'}else view=f[0]in V?f[0]:'lanc';if(view==='temas'){TEMAS=null;temaSel=null}render();if(f[1])Fliperama.ir(f[1])},
- aberto:()=>$('#menu').hidden?'':'menu',fechar:fecharMenu})}
-document.addEventListener('keydown',e=>{if(e.key==='Escape')fecharMenu()});
+ aberto:()=>'',fechar:()=>{}})}
 document.addEventListener('submit',e=>{const fc=e.target.closest('form[data-cfg]');if(fc){e.preventDefault();const sec=fc.dataset.cfg;lerTudoCfg();if(sec==='titulos'&&!conferirNiveis(fc))return;const b=fc.querySelector('button[type=submit]');b.disabled=true;chamar('salvarConfig',sec,CFG[sec]).then(d=>{CFG[sec]=JSON.parse(JSON.stringify(d.config[sec]));if(sec==='casas')PER=null;usar(d);toast('Configurações salvas')}).catch(()=>{b.disabled=false});return}
 if(e.target.id==='idform'){e.preventDefault();lerTudoCfg();const I=CFG.identidade,b=e.target.querySelector('button[type=submit]'),p={};ID_TXT.forEach(k=>{p[k]=I[k]});if(I.logoNova!==undefined)p.logo=I.logoNova;if(I.disciplina!==undefined)p.disciplina=I.disciplina;b.disabled=true;
  chamar('salvarIdentidade',p).then(d=>{CFG.identidade=JSON.parse(JSON.stringify(d.config.identidade));usar(d);toast('Aparência salva')}).catch(()=>{b.disabled=false});return}
 if(e.target.id==='psenha'){e.preventDefault();const f=e.target;if(f.s1.value!==f.s2.value){toast('As duas senhas não são iguais.');return}trocarSenhaApp(f.s1.value).then(()=>{f.reset();toast('Senha trocada')});return}if(e.target.id==='tform'){e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;chamar('criarTurma',e.target.turma.value).then(d=>{usar(d);toast('Turma criada')}).catch(()=>{b.disabled=false});return}if(e.target.id==='pcria'){e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;chamar('criarPersonagemProf',e.target.nick.value).then(p=>{PER=p;rascP=Object.assign({},p.avatar||{});toast('Personagem criado');chamar('dadosProfessor').then(usar)}).catch(()=>{b.disabled=false});return}if(e.target.id==='pform'){e.preventDefault();return}const f=e.target.closest('form[data-sl]');if(!f)return;e.preventDefault();const b=f.querySelector('button');b.disabled=true;chamar('salvarSlides',f.dataset.sl,f.u.value).then(d=>{usar(d);toast(f.u.value.trim()?'Link dos slides salvo':'Link removido')}).catch(()=>{b.disabled=false})});
-document.addEventListener('click',e=>{if(e.target.closest('#hb')){const m=$('#menu');m.hidden=!m.hidden;$('#hb').setAttribute('aria-expanded',String(!m.hidden));return}if(!e.target.closest('#menu'))fecharMenu();else if(e.target.closest('[data-v]'))fecharMenu();const nc=e.target.closest('[data-novocod]');if(nc){nc.disabled=true;chamar('reiniciarAcesso',nc.dataset.novocod).then(d=>{usar(d);toast('Código novo criado. A senha antiga deixou de valer.')});return}
+document.addEventListener('click',e=>{const nc=e.target.closest('[data-novocod]');if(nc){nc.disabled=true;chamar('reiniciarAcesso',nc.dataset.novocod).then(d=>{usar(d);toast('Código novo criado. A senha antiga deixou de valer.')});return}
 if(e.target.closest('#gercod')){e.target.closest('#gercod').disabled=true;chamar('gerarCodigos').then(d=>{usar(d);toast('Códigos criados')});return}
 if(e.target.closest('#impcod')){imprimirCodigos();return}
 const ts=e.target.closest('[data-tsel]');if(ts){temaSel=ts.dataset.tsel;const t=TEMAS.find(x=>x.id===temaSel);if(t.id||t.passos.length||temaApaga().length){render();return}}

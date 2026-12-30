@@ -2,10 +2,10 @@
 
 O app que o aluno instala no celular tem as mesmas telas do site: ficha, feitiços, Salão, casas, grimórios dominados, Fliperama, avatar, foto e "Sobre mim". Ele fica hospedado no GitHub Pages, como o ChesSheets, e lê e grava na mesma planilha pela API do Apps Script.
 
-O professor entra pela mesma tela e cai no painel dele (`professor.html`). O painel também continua no site do Apps Script. Em **Menu > Quem está online**, ele vê os alunos com o app aberto e o jogo de cada um.
+O professor entra pela mesma tela e cai no painel dele (`professor.html`). O painel também continua no site do Apps Script. Em **Alunos > Quem está online**, ele vê os alunos com o app aberto e o jogo de cada um.
 
 ## Como o aluno entra
-O aluno entra com **e-mail + senha**, igual no site. No primeiro acesso ele usa o **código de acesso** que o professor entrega (painel, Menu > Alunos > Gerar códigos / Imprimir códigos) e cria a própria senha. Detalhes no LEIAME do `mathquest-apps-script`, seção "Acesso dos alunos".
+O aluno entra com **e-mail + senha**, igual no site. No primeiro acesso ele usa o **código de acesso** que o professor entrega (painel, Alunos > Lista de alunos > Gerar códigos / Imprimir códigos) e cria a própria senha. Detalhes no LEIAME do `mathquest-apps-script`, seção "Acesso dos alunos".
 
 ## Instalação
 1. Faça as duas implantações do Apps Script (LEIAME do `mathquest-apps-script`, seção 3) e copie o link da implantação **Alunos** (termina em `/exec`).
