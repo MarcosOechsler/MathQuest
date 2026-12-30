@@ -2856,6 +2856,17 @@ ligarVoltar({raiz:()=>{if(!D)dentro=false;else if(!login())dentro=true;return de
   if(f[0]==='fliper'&&view==='fliper'){Fliperama.ir(f[1]);return}
   rasc=null;if(pf[0]==='perfil'){perfil=PERFS[k.slice(7)];view=perfil?'perfil':'hall'}else view=f[0]in V?f[0]:'ficha';render();if(f[1])Fliperama.ir(f[1])},
  aberto:()=>escolhe()?'disciplinas':'',fechar:()=>entrar()})}
+/* Avisa o servidor que o app está aberto e em qual jogo, para o professor ver quem está online. Só com a tela à vista e em uso nos últimos 5 minutos.
+   Um aviso por minuto (com sorteio, para a turma não avisar toda junta) e outro quando o aluno começa ou larga um jogo. Falhou, não insiste: o próximo resolve. */
+{let ult='',em=0,espera=0,mexeu=Date.now(),chega=false;
+ ['pointerdown','keydown','wheel'].forEach(t=>addEventListener(t,()=>{mexeu=Date.now()},{capture:true,passive:true}));
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)mexeu=Date.now()});
+ setInterval(()=>{const t=Date.now(),cr=mqCred();
+  if(chega||document.hidden||!D||!D.eu||!$('#entrada').hidden||!cr.token||navigator.onLine===false||t-mexeu>300000)return;
+  const j=view==='fliper'&&Fliperama.ativa()?Fliperama.lugar():'',k=quemSou()+'|'+j;
+  if(t-em<(k===ult?espera:4000))return;
+  ult=k;em=t;espera=55000+Math.random()*15000;
+  _enviar(JSON.stringify({acao:'estou',args:[j],email:cr.email,token:cr.token,disc:mqDisc(),leve:1,cv:1,md:1})).then(r=>{if(r&&r.erro==='Ação desconhecida.')chega=true},()=>{})},1500)}
 carregar();
 }
 </script>
