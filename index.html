@@ -2180,7 +2180,7 @@ const Fliperama=(()=>{
  const ORDEM=Object.keys(NOMES);
  /* tipo de comando: lados (dois botões), dir4 (quatro botões de direção), dir8 (direcional), arrasta (dedo ou mouse), toque */
  const FICHA={
-  ritmo:{tipo:'trilhas',ctl:0,como:'As notas descem no ritmo da música. Toque na trilha quando a nota chegar ao círculo; nas compridas, segure até o fim.',regra:'Cada nota perdida gasta energia. A cada música, o jogo fica mais rápido. Use fone ou aumente o volume.',pc:'Teclado: D, F, J e K, ou as setas, ou 1, 2, 3 e 4.'},
+  ritmo:{tipo:'trilhas',ctl:0,como:'As notas descem no ritmo da música. Toque na trilha quando a nota chegar ao círculo; nas compridas, segure até o fim.',regra:'Cada nota perdida gasta energia. A cada música, o jogo fica mais rápido. Use fone ou aumente o volume.',pc:'Teclado: Q, W, E e R, ou as setas, ou 1, 2, 3 e 4.'},
   fuga:{tipo:'desliza',ctl:0,como:'Deslize para os lados para trocar de trilha, para cima para pular e para baixo para escorregar.',regra:'Quando aparecer uma conta, entre no portal da resposta certa. Errar não tira vida.',pc:'Teclado: setas ou W, A, S, D.'},
   duelo:{tipo:'pecas',ctl:0,como:'Troque duas peças vizinhas para juntar 3 iguais. A espada ataca, o coração cura, o escudo defende e o cristal enche a magia.',regra:'O chefe ataca a cada 2 ou 3 jogadas. Junte 4 ou 5 para criar peças especiais.',pc:'Clique e arraste, ou use as setas e Enter. M usa a magia.'},
   tabuada:{tipo:'toque',ctl:0,como:'Digite o resultado antes que o meteoro chegue ao chão.',regra:'O meteoro dourado limpa a tela. Acertos seguidos multiplicam os pontos.',pc:'Teclado: digite os números. Backspace apaga.'},
@@ -2538,7 +2538,7 @@ const Fliperama=(()=>{
   txt(c,lei(s),136,284,19,'#ffe1a0');const n=s.par.length,L=272/n;s.par.forEach((k,i)=>{const sel=cursor===i;if(sel){c.strokeStyle='#ffd36b';c.lineWidth=2;c.strokeRect(i*L+2,298,L-4,50)}txt(c,k,i*L+L/2,311,12,'#a498cf');txt(c,N(s.p[k]),i*L+L/2,331,17,'#fff')});
   BOT.funcoes(s).forEach(b=>botao(c,b,b.c==='f'?'#d9b26a':'',b.c==='f'?ESC:0,b.c==='f'?20:26));if(s.espera>0)faixa(c,s.tiros===1?'Na mosca, de primeira!':'Na mosca!',272,40);else if(s.dica){ret(c,'rgba(18,14,36,.88)',0,8,272,30);cabe(c,s.dica,136,24,14,256,'#ffb1ba')}};
  /* ---------- Ritmo ---------- */
- const RT=['piramide','esfera','cubo','cristal'],RTK=['D','F','J','K'],JUL=[['Perfeito!','#ffe1a0'],['Ótimo!','#8ee6c1'],['Bom','#9fd4ff'],['Fora de hora','#ff9f5a'],['Passou!','#ff8c9a']];
+ const RT=['piramide','esfera','cubo','cristal'],RTK=['Q','W','E','R'],JUL=[['Perfeito!','#ffe1a0'],['Ótimo!','#8ee6c1'],['Bom','#9fd4ff'],['Fora de hora','#ff9f5a'],['Passou!','#ff8c9a']];
  D.ritmo=(c,s)=>{const j=J.ritmo,Y=j.YL,L=68,pc=!matchMedia('(pointer:coarse)').matches,ap=j.apr(s),y=t=>Y-(t-s.mt)*(Y-40)/ap;
   poeFundo(c,fundo('ritmo',cn(s.nivel),272,400,x=>{const i=cn(s.nivel);paisagem(x,i,272,400,300,23);for(let l=0;l<4;l++){x.fillStyle=l%2?'rgba(16,11,32,.74)':'rgba(26,19,50,.74)';x.fillRect(l*L,0,L,400)}x.fillStyle='rgba(255,255,255,.1)';for(let l=1;l<4;l++)x.fillRect(l*L-.5,0,1,400)}),272,400);ar(c,cn(s.nivel),272,300);
   /* a trilha acende enquanto está apertada */
@@ -2625,7 +2625,7 @@ const Fliperama=(()=>{
  const setDir=d=>{if(tipo()==='dir4'){if(d&&d!==dirA){dirA=d;manda(d)}return}if(d!==dirA){dirA=d;manda(d)}};
  const setLado=(k,on)=>{if(!!segura[k]===on)return;segura[k]=on;manda(on?k:k.toLowerCase())};
  const setTr=(l,on)=>{if(!!segura[l]===on)return;segura[l]=on;if(on)manda('n'+l);else fila.push('s'+l)};
- const TTR={d:0,D:0,f:1,F:1,j:2,J:2,k:3,K:3,ArrowLeft:0,ArrowDown:1,ArrowUp:2,ArrowRight:3,1:0,2:1,3:2,4:3};
+ const TTR={q:0,Q:0,w:1,W:1,e:2,E:2,r:3,R:3,ArrowLeft:0,ArrowDown:1,ArrowUp:2,ArrowRight:3,1:0,2:1,3:2,4:3};
  /* botão de direção apertado agora ('' = nenhum) */
  const acende=k=>{if(el)el.querySelectorAll('.pad.setas b').forEach(b=>b.classList.toggle('on',b.className[0]===k))};
  const soltaTudo=()=>{acende('');teclas.clear();lados={};padId=null;arr=null;const t=tipo();if(t==='dir8'&&dirA!=='0'){dirA='0';fila.push('0')}else if(t==='dir4')dirA='';if(t==='trilhas')for(let l=0;l<4;l++)setTr(l,false);if(t==='lados')['E','D'].forEach(k=>{if(segura[k]){segura[k]=false;fila.push(k.toLowerCase())}});const i=el&&$f('.pad i');if(i)i.style.transform=''};
