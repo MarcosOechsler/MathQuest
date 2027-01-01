@@ -2085,22 +2085,34 @@ const FLIPERAMA=(()=>{
    if(s.nivel>2&&o.f===2&&px>=16&&i%2===0){const b=(a+2)%4;n.push({t:o.t,l:inv?3-b:b,h:0,e:0})}});return n};
  /* a música é surpresa: sorteada sem repetir enquanto houver alguma que ainda não tocou */
  const surpresa=s=>{const p=J.ritmo.fixa;if(p&&s.nivel===1)return p;let l=Object.keys(MUS).filter(k=>!MUS[k].on&&!s.ja.includes(k));if(!l.length){s.ja=[];l=Object.keys(MUS).filter(k=>!MUS[k].on&&k!==s.mus)}return l[sorte(s,l.length)]};
- const comeca=(s,id)=>{const m=ler(id,s.nivel);s.mus=id;s.ja.push(id);s.notas=mapa(s,m.mel);s.fimM=m.fim+50;s.mt=-PRE;s.q=[0,0,0];s.maior=0;s.jul=null;s.modo='jogo'};
+ const comeca=(s,id)=>{const m=ler(id,s.nivel);s.mus=id;s.ja.push(id);s.notas=mapa(s,m.mel);s.fimM=m.fim+50;s.mt=-PRE;s.q=[0,0,0];s.maior=0;s.jul=null;s.ch=null;s.modo='jogo'};
+ /* a cada 5 músicas vem um chefe da Arena. Acertar tira vida dele, e a nota dourada vale 4 e corta o ataque.
+    Ataques: 0 névoa (esconde as notas no alto), 1 tremor (as notas balançam), 2 trava (toque 3 vezes na trilha presa para soltar) */
+ const CADA=5,CHR=['minotauro','orc','troll'],DURA=[220,220,300];
+ const batalha=s=>{const k=Math.max(1,Math.floor((s.nivel-1)/CADA)),R=Object.keys(MUS).filter(i=>MUS[i].e==='rock'),l=R.filter(i=>!s.ja.includes(i)),q=l.length?l:R.filter(i=>i!==s.mus);comeca(s,q[sorte(s,q.length)]);
+  let t=0;s.notas.forEach((o,i)=>{if(i%8===5)o.o=1;t+=o.o?4:1});const v=Math.round(t*Math.min(.78,.58+k*.04)*10);
+  s.ch={k,nome:CHR[(k-1)%CHR.length],hp:v,max:v,prox:260,av:0,at:0,dur:0,l:0,tr:0,fere:0,mg:[],fim:0,corta:0};s.vem=0};
+ const golpe=(s,o,j)=>{const h=s.ch;h.hp=Math.max(0,h.hp-(o.o?40:10)*[1,.85,.6][j]);h.fere=8;h.mg.push({n:14,l:o.l,o:o.o||0});if(o.o){if(h.av||h.dur)h.corta=50;h.av=h.dur=h.tr=0}
+  if(h.hp<=0){h.hp=0;h.fim=1;h.av=h.dur=h.tr=0;s.notas=[];s.fimM=s.mt+100;s.ev='forte'}};
+ const passoChefe=s=>{const h=s.ch;if(h.fere>0)h.fere--;if(h.corta>0)h.corta--;for(const m of h.mg)m.n--;while(h.mg.length&&h.mg[0].n<=0)h.mg.shift();if(h.fim||s.mt<0)return;
+  if(h.dur>0){if(--h.dur<=0)h.tr=0}else if(h.av>0){if(--h.av<=0){h.dur=DURA[h.at];if(h.at===2)h.tr=3;h.prox=Math.max(200,420-h.k*30)}}
+  else if(--h.prox<=0&&s.fimM-s.mt>420){h.at=(h.at+1+sorte(s,2))%3;h.l=sorte(s,4);h.av=80;s.ev='lanca'}};
+ const fimChefe=s=>{const h=s.ch,v=h.fim===1,n=s.q[0]+s.q[2],p=n?Math.floor(s.q[1]/n):0;s.foi={id:s.mus,p,tudo:false,maior:s.maior,chefe:h.nome,venceu:v};if(v){s.pts+=800+400*h.k;s.en=Math.min(100,s.en+35)}else{erra(s,35);if(s.modo==='fim')return}s.ch=null;s.modo='escolha';s.ev='fase'};
  const erra=(s,q)=>{s.combo=0;s.en-=q;if(s.en<=0){s.en=0;s.modo='fim';s.ev='dano'}};
  const bonus=s=>1+Math.min(3,Math.floor(s.combo/10));
- J.ritmo={W,H,YL,PRE,MUS,ler,apr,vel,bonus,cmd:/^([ns][0-3]|u0)$/,comeca,
-  novo:s=>{s.nivel=1;s.en=60;s.combo=0;s.maior=0;s.mus='';s.mt=0;s.notas=[];s.fimM=0;s.seg=[0,0,0,0];s.jul=null;s.foi=null;s.ja=[];comeca(s,surpresa(s))},
+ J.ritmo={W,H,YL,PRE,MUS,ler,apr,vel,bonus,cmd:/^([ns][0-3]|u0)$/,comeca,batalha,CADA,DURA,
+  novo:s=>{s.nivel=1;s.en=60;s.combo=0;s.maior=0;s.mus='';s.mt=0;s.notas=[];s.fimM=0;s.seg=[0,0,0,0];s.jul=null;s.foi=null;s.ja=[];s.ch=null;s.vem=0;if(J.ritmo.fixa==='chefe'){s.nivel=CADA+1;batalha(s)}else comeca(s,surpresa(s))},
   comando:(s,c)=>{const k=+c[1];
-   if(c[0]==='u'){if(s.modo==='escolha')comeca(s,surpresa(s));return}
+   if(c[0]==='u'){if(s.modo==='escolha'){if(s.vem)batalha(s);else comeca(s,surpresa(s))}return}
    if(c[0]==='s'){s.seg[k]=0;return}
-   s.seg[k]=1;if(s.modo!=='jogo')return;let b=null;for(const o of s.notas){if(o.t-s.mt>JAN)break;if(o.e===0&&o.l===k&&s.mt-o.t<=JAN){b=o;break}}
+   s.seg[k]=1;if(s.modo!=='jogo')return;if(s.ch){if(s.ch.fim)return;if(s.ch.tr&&s.ch.l===k){if(--s.ch.tr<=0){s.ch.dur=0;s.ch.corta=50}s.ev='bate';return}}let b=null;for(const o of s.notas){if(o.t-s.mt>JAN)break;if(o.e===0&&o.l===k&&s.mt-o.t<=JAN){b=o;break}}
    if(!b){if(s.mt>-20){s.jul={k:3,l:k,n:24};s.ev='vazio';erra(s,2)}return}
-   const d=Math.abs(b.t-s.mt),j=d<=3?0:d<=6?1:2;s.combo++;s.maior=Math.max(s.maior,s.combo);s.q[0]++;s.q[1]+=[100,80,50][j];s.pts+=[50,35,20][j]*bonus(s);s.en=Math.min(100,s.en+[2,1.5,1][j]*Math.max(.3,1-s.nivel*.04));b.e=b.h?2:1;b.n=12;s.jul={k:j,l:k,n:24};s.ev='toca'},
-  tick:s=>{if(s.modo!=='jogo')return;s.mt++;if(s.jul&&--s.jul.n<=0)s.jul=null;
+   const d=Math.abs(b.t-s.mt),j=d<=3?0:d<=6?1:2;s.combo++;s.maior=Math.max(s.maior,s.combo);s.q[0]++;s.q[1]+=[100,80,50][j];s.pts+=[50,35,20][j]*bonus(s);s.en=Math.min(100,s.en+[2,1.5,1][j]*Math.max(.3,1-s.nivel*.04));b.e=b.h?2:1;b.n=12;s.jul={k:j,l:k,n:24};s.ev='toca';if(s.ch)golpe(s,b,j)},
+  tick:s=>{if(s.modo!=='jogo')return;s.mt++;if(s.jul&&--s.jul.n<=0)s.jul=null;if(s.ch)passoChefe(s);
    for(const o of s.notas){if(o.t-s.mt>JAN)break;if(o.n>0)o.n--;
     if(o.e===2){if(s.mt>=o.t+o.h-10){o.e=1;o.n=12;s.pts+=20*bonus(s)}else if(!s.seg[o.l])o.e=3;else if((s.mt-o.t)%6===0)s.pts+=2*bonus(s)}
-    else if(o.e===0&&s.mt-o.t>JAN){o.e=4;s.q[2]++;s.jul={k:4,l:o.l,n:24};s.ev='falha';erra(s,4+s.nivel*.8);if(s.modo==='fim')return}}
-   if(s.mt>=s.fimM){const n=s.notas.length,p=n?Math.floor(s.q[1]/n):0;s.foi={id:s.mus,p,tudo:s.q[2]===0,maior:s.maior};s.pts+=p*3*s.nivel+(s.q[2]===0?500:0);s.nivel++;s.en=Math.min(100,s.en+12);s.modo='escolha';s.ev='fase'}}}}
+    else if(o.e===0&&s.mt-o.t>JAN){o.e=4;s.q[2]++;s.jul={k:4,l:o.l,n:24};s.ev='falha';erra(s,s.ch&&s.ch.tr&&s.ch.l===o.l?2:4+s.nivel*.8);if(s.modo==='fim')return}}
+   if(s.mt>=s.fimM){if(s.ch){fimChefe(s);return}const n=s.notas.length,p=n?Math.floor(s.q[1]/n):0;s.foi={id:s.mus,p,tudo:s.q[2]===0,maior:s.maior};s.pts+=p*3*s.nivel+(s.q[2]===0?500:0);s.nivel++;s.vem=(s.nivel-1)%CADA===0?1:0;s.en=Math.min(100,s.en+12);s.modo='escolha';s.ev='fase'}}}}
 
  /* ---------- perguntas no meio do jogo ----------
     O jogo para, vem a pergunta (conta, fórmula e lógica se alternam) e depois uma contagem para voltar. Acertou: pontos e um bônus; errou: não perde nada.
@@ -2130,7 +2142,7 @@ const FLIPERAMA=(()=>{
  /* Repete uma partida inteira. evs = [[passo, comando], ...] em ordem. Devolve o estado final. */
  const simular=(id,semente,evs)=>{const s=novo(id,semente);let i=0;while(s.modo!=='fim'){let c=null;while(i<evs.length&&evs[i][0]===s.t){(c=c||[]).push(evs[i][1]);i++}if(!c&&i>=evs.length&&s.modo==='escolha'&&!s.perg)break;passo(s,c)}return s};
  const valido=(id,c)=>!!J[id]&&(/^r[0-2]$/.test(String(c))||J[id].cmd.test(String(c)));
- return{V:10,J,PERG,VOLTA,novo,passo,pontos,simular,valido}})();
+ return{V:11,J,PERG,VOLTA,novo,passo,pontos,simular,valido}})();
 </script>
 
 <style>
@@ -2187,7 +2199,7 @@ const Fliperama=(()=>{
  const ORDEM=Object.keys(NOMES);
  /* tipo de comando: lados (dois botões), dir4 (quatro botões de direção), dir8 (direcional), arrasta (dedo ou mouse), toque */
  const FICHA={
-  ritmo:{tipo:'trilhas',ctl:0,como:'As notas descem no ritmo da música. Toque na trilha quando a nota chegar ao círculo; nas compridas, segure até o fim.',regra:'Cada nota perdida gasta energia. A cada música, o jogo fica mais rápido.',pc:'Teclado: Q, W, E e R, ou as setas, ou 1, 2, 3 e 4.'},
+  ritmo:{tipo:'trilhas',ctl:0,como:'As notas descem no ritmo da música. Toque na trilha quando a nota chegar ao círculo; nas compridas, segure até o fim.',regra:'Cada nota perdida gasta energia. A cada música, o jogo fica mais rápido, e a cada 5 vem um chefe.',pc:'Teclado: Q, W, E e R, ou as setas, ou 1, 2, 3 e 4.'},
   fuga:{tipo:'desliza',ctl:0,como:'Deslize para os lados para trocar de trilha, para cima para pular e para baixo para escorregar.',regra:'Quando aparecer uma conta, entre no portal da resposta certa. Errar não tira vida.',pc:'Teclado: setas ou W, A, S, D.'},
   duelo:{tipo:'pecas',ctl:0,como:'Troque duas peças vizinhas para juntar 3 iguais. A espada ataca, o coração cura, o escudo defende e o cristal enche a magia.',regra:'O chefe ataca a cada 2 ou 3 jogadas. Junte 4 ou 5 para criar peças especiais.',pc:'Clique e arraste, ou use as setas e Enter. M usa a magia.'},
   tabuada:{tipo:'toque',ctl:0,como:'Digite o resultado antes que o meteoro chegue ao chão.',regra:'O meteoro dourado limpa a tela. Acertos seguidos multiplicam os pontos.',pc:'Teclado: digite os números. Backspace apaga.'},
@@ -2553,20 +2565,28 @@ const Fliperama=(()=>{
  /* o instante de cada tempo da música, para o corpo balançar junto */
  let tempos=null;const pulso=s=>{if(!s.mus||s.modo!=='jogo')return 0;const k=s.mus+s.nivel;if(!tempos||tempos.k!==k){const q=J.ritmo.ler(s.mus,s.nivel);tempos={k,l:(q.har.length?q.har:q.mel.filter(o=>o.f===2)).map(o=>o.t),i:0,n:s.notas}}
   if(tempos.n!==s.notas||tempos.l[tempos.i]>s.mt){tempos.i=0;tempos.n=s.notas}while(tempos.i+1<tempos.l.length&&tempos.l[tempos.i+1]<=s.mt)tempos.i++;const d=s.mt-tempos.l[tempos.i];return d>=0&&d<10?1-d/10:0};
- const palcoBanda=(c,s)=>{const B=PALCO,e=1.5,x0=136-32*e,y0=B-9-55*e,pu=calmo()?0:pulso(s),g=c.createLinearGradient(0,34,0,B);g.addColorStop(0,'#1a1233');g.addColorStop(1,'#33245c');c.fillStyle=g;c.fillRect(0,34,272,B-34);
+/* o chefe do outro lado do palco: recebe as magias, prepara o ataque e cai quando perde */
+ const ATQ=['Névoa!','Tremor!','Trilha presa!'];
+ const chefeBanda=(c,s,tx,ty)=>{const h=s.ch,B=PALCO,x=212,pu=calmo()?0:pulso(s),q=h.fim?Math.max(0,Math.min(1,1-(s.fimM-s.mt-20)/60)):0,furia=h.av>0||h.dur>0,an=furia?1+(quadro>>2)%8:0,ek=h.nome==='minotauro'?1.1:1.28;
+  if(h.av>0)halo(c,'#ff6b7d',x,B-38,44,.5+.3*((quadro>>3)%2));c.fillStyle='rgba(5,3,14,.45)';c.beginPath();c.ellipse(x,B-8,26,5,0,0,TAU);c.fill();
+  c.save();c.globalAlpha=1-q;c.translate(x+(h.av>0&&!calmo()?((quadro>>1)%2)*2-1:0),B-8);c.rotate(q*1.3);if(mon)monstro(c,h.nome,0,0,ek*(1+pu*.02),-1,an,h.fere>4);else solido(c,'cubo',0,-26,22,{dx:-1,dor:h.fere>4});c.restore();
+  const m=magia();for(const g of h.mg){const f=1-g.n/14,x1=tx+16+g.l*24,y1=ty-2,px=x1+(x-x1)*f,py=y1+(B-40-y1)*f-22*f*(1-f)*2;if(g.o){halo(c,'#ffd36b',px,py,20,.9);bola(c,'#fff6d0',px,py,6)}else feitico(c,m,px,py,.95,-.1,m.k*.9,g.l)}
+  ret(c,'rgba(13,10,27,.85)',148,37,120,11,5.5);const v=h.hp/h.max;if(v>0)ret(c,v<.3?'#ffb54a':'#ff6b7d',150,39,Math.max(7,116*v),7,3.5)};
+ const palcoBanda=(c,s)=>{const B=PALCO,e=1.5,h=s.ch,cx=h?76:136,x0=cx-32*e,y0=B-9-55*e,pu=calmo()?0:pulso(s),g=c.createLinearGradient(0,34,0,B);g.addColorStop(0,'#1a1233');g.addColorStop(1,'#33245c');c.fillStyle=g;c.fillRect(0,34,272,B-34);
   c.save();c.beginPath();c.rect(0,34,272,B-34);c.clip();
   for(const k of[-1,1]){c.globalAlpha=.16+.14*pu;poli(c,k<0?op.cores[0]:op.cores[1],[136+k*92,30],[136+k*30,B],[136-k*34,B]);c.globalAlpha=1}
   /* caixas de som */
-  for(const k of[-1,1]){const x=136+k*104;ret(c,'#0d0a1b',x-25,B-62,50,58,5);ret(c,'#241a44',x-22,B-59,44,52,4);for(const[y,q]of[[B-46,8],[B-23,12]]){bola(c,'#0d0a1b',x,y,q+1);bola(c,'#4a3b80',x,y,q-2+pu*2);bola(c,op.cores[1],x,y,q*.36+pu)}}
+  for(const k of h?[-1]:[-1,1]){const x=136+k*104;ret(c,'#0d0a1b',x-25,B-62,50,58,5);ret(c,'#241a44',x-22,B-59,44,52,4);for(const[y,q]of[[B-46,8],[B-23,12]]){bola(c,'#0d0a1b',x,y,q+1);bola(c,'#4a3b80',x,y,q-2+pu*2);bola(c,op.cores[1],x,y,q*.36+pu)}}
   ret(c,'#4a3b80',0,B-9,272,9);ret(c,'#6a58ab',0,B-9,272,2);
   const im=banda,by=Math.round(pu*2)*e*.5;c.imageSmoothingEnabled=false;
-  if(im)c.drawImage(im,0,0,64,52,x0,y0+by,64*e,52*e);else rosto(c,136,y0+30*e,17);
+  if(im)c.drawImage(im,0,0,64,52,x0,y0+by,64*e,52*e);else rosto(c,cx,y0+30*e,17);
   /* teclado: cada trilha é uma parte dele, com a cor da trilha quando apertada */
-  const ty=y0+44*e,tx=136-52,tw=104;ret(c,'#8a93c8',tx+14,ty+14,4,B-9-ty-14);ret(c,'#8a93c8',tx+tw-18,ty+14,4,B-9-ty-14);ret(c,ESC,tx-2,ty-2,tw+4,19,4);ret(c,'#3a2e63',tx,ty,tw,15,3);
+  const ty=y0+44*e,tx=cx-52,tw=104;ret(c,'#8a93c8',tx+14,ty+14,4,B-9-ty-14);ret(c,'#8a93c8',tx+tw-18,ty+14,4,B-9-ty-14);ret(c,ESC,tx-2,ty-2,tw+4,19,4);ret(c,'#3a2e63',tx,ty,tw,15,3);
   for(let i=0;i<16;i++){const l=i>>2,on=s.seg[l]&&i%4>0&&i%4<3;ret(c,on?PAL[RT[l]][0]:'#f4f0ff',tx+4+i*6,ty+3+(on?1:0),5.2,10,1)}
   for(let i=0;i<15;i++)if(i%7!==2&&i%7!==6)ret(c,ESC,tx+8.2+i*6,ty+3,3,5.5,.6);
   /* as mãos saem do próprio desenho do avatar e descem na tecla da trilha */
   for(const k of[0,1]){const a=s.seg[k*2],b=s.seg[k*2+1],on=a||b,alvo=a&&b?0:a?-1:b?1:0,hx=tx+4+(k?72:24)+alvo*12,hy=ty-3+(on?2.5:0)+by*.3;if(im){c.drawImage(im,k?41:17,43,7,8,hx-3.5*e,hy,7*e,8*e)}else bola(c,'#f0c9a0',hx,hy+6,4.5)}
+  if(h)chefeBanda(c,s,tx,ty);
   c.restore();ret(c,'#d9b26a',0,B-1,272,1.5)};
  D.ritmo=(c,s)=>{const j=J.ritmo,Y=j.YL,L=68,pc=!matchMedia('(pointer:coarse)').matches,ap=j.apr(s),y=t=>Y-(t-s.mt)*(Y-PALCO+14)/ap;
   poeFundo(c,fundo('ritmo',cn(s.nivel),272,460,x=>{const i=cn(s.nivel);paisagem(x,i,272,460,360,23);for(let l=0;l<4;l++){x.fillStyle=l%2?'rgba(16,11,32,.74)':'rgba(26,19,50,.74)';x.fillRect(l*L,0,L,460)}x.fillStyle='rgba(255,255,255,.1)';for(let l=1;l<4;l++)x.fillRect(l*L-.5,0,1,460)}),272,460);ar(c,cn(s.nivel),272,360);
@@ -2575,15 +2595,19 @@ const Fliperama=(()=>{
   ret(c,'#d9b26a',0,Y-1,272,2);
   for(let l=0;l<4;l++){const x=l*L+34,on=s.seg[l];bola(c,'#0d0a1b',x,Y,23);c.strokeStyle=PAL[RT[l]][on?0:1];c.lineWidth=on?4:2.5;c.beginPath();c.arc(x,Y,21,0,TAU);c.stroke();
    ret(c,on?PAL[RT[l]][1]:'#2a2147',l*L+4,414,60,40,10);if(pc)txt(c,RTK[l],x,435,20,'#fff');else{c.globalAlpha=.85;solido(c,RT[l],x,435,10,{cego:1});c.globalAlpha=1}}
-  for(let i=s.notas.length-1;i>=0;i--){const o=s.notas[i],x=o.l*L+34,k=PAL[RT[o.l]];if(o.t-s.mt>ap+20||o.e===1&&!(o.n>0)||o.e===4&&s.mt-o.t>40)continue;
+  for(let i=s.notas.length-1;i>=0;i--){const o=s.notas[i],tre=s.ch&&s.ch.at===1&&s.ch.dur>0&&o.e===0,x=o.l*L+34+(tre&&!calmo()?Math.sin(quadro/3+i*2)*9:0),k=PAL[RT[o.l]];if(o.t-s.mt>ap+20||o.e===1&&!(o.n>0)||o.e===4&&s.mt-o.t>40)continue;
    if(o.e===1){c.globalAlpha=o.n/12;c.strokeStyle=k[0];c.lineWidth=3;c.beginPath();c.arc(x,Y,23+(12-o.n)*1.6,0,TAU);c.stroke();c.globalAlpha=1;continue}
    const yy=o.e===2?Y:y(o.t);if(o.h&&yy<480){const f=Math.max(-10,y(o.t+o.h));if(f<yy){c.globalAlpha=o.e>2?.25:.75;ret(c,o.e===2?k[0]:k[1],x-7,f,14,yy-f,7);c.globalAlpha=1}}
-   if(yy<-20||yy>480||o.e===3)continue;c.globalAlpha=o.e===4?.3:1;solido(c,RT[o.l],x,yy,15,{});c.globalAlpha=1}
+   if(yy<-20||yy>480||o.e===3)continue;c.globalAlpha=o.e===4?.3:tre&&(quadro>>3)%2?.45:1;if(o.o){halo(c,'#ffd36b',x,yy,31,.8);bola(c,'#ffd36b',x,yy,20);bola(c,'#3a2a08',x,yy,17)}solido(c,RT[o.l],x,yy,15,{});c.globalAlpha=1}
+  if(s.ch){const h=s.ch;
+   if(h.at===0&&h.dur>0){const f=Math.min(1,h.dur/20,(j.DURA[0]-h.dur)/20),z=PALCO+(Y-PALCO)*.5,g=c.createLinearGradient(0,PALCO,0,z+26);g.addColorStop(0,'#4b4470');g.addColorStop(.86,'#4b4470');g.addColorStop(1,'rgba(75,68,112,0)');c.globalAlpha=f;c.fillStyle=g;c.fillRect(0,PALCO,272,z+26-PALCO);c.fillStyle='rgba(190,180,230,.2)';for(let i=0;i<7;i++){const a=(i*61+quadro*(calmo()?0:.5)*(i%2?1:-1)+5440)%340-34;c.beginPath();c.ellipse(a,PALCO+16+i*18,46,11,0,0,TAU);c.fill()}c.globalAlpha=1}
+   if(h.tr>0){const x=h.l*L;c.fillStyle='rgba(60,12,28,.55)';c.fillRect(x,PALCO,L,346);c.strokeStyle='#c9c3e6';c.lineWidth=4;for(let y=PALCO+14;y<Y-30;y+=24){c.beginPath();c.ellipse(x+34,y,6,10,0,0,TAU);c.stroke()}bola(c,'#ff6b7d',x+34,Y,21);txt(c,String(h.tr),x+34,Y+1,26,'#fff')}
+   const a=h.av>0?ATQ[h.at]:h.tr>0?'Toque '+h.tr+'× na trilha presa!':h.corta>0&&!h.fim?'Ataque cortado!':'';if(a)faixa(c,a,272,PALCO+26);if(h.fim)faixa(c,NCH[h.nome]+' derrotado!',272,230)}
   palcoBanda(c,s);
   /* energia */
   ret(c,'rgba(13,10,27,.85)',0,0,272,34);rosto(c,19,17,13);const f=s.en/100;ret(c,'#2e2350',40,11,150,12,6);if(f>0)ret(c,f<.25?'#ff6b7d':f<.5?'#ffd36b':'#8ee6c1',40,11,Math.max(8,150*f),12,6);const b=j.bonus(s);txt(c,'×'+b,210,18,17,b>1?'#ffd36b':'#8a7bc4');txt(c,String(s.combo),247,18,17,s.combo>=10?'#ffd36b':'#fff');
   if(s.jul){const q=JUL[s.jul.k];c.globalAlpha=Math.min(1,s.jul.n/10);txt(c,q[0],136,322-(24-s.jul.n)*.5,s.jul.k===0?25:21,q[1]);c.globalAlpha=1}
-  if(s.mus&&s.modo==='jogo'&&s.mt<0){cabe(c,'Música surpresa',136,172,21,250,'#ffe1a0');cabe(c,'Que música será esta?',136,197,14,250,'#fff');const n=Math.ceil(-s.mt/50);txt(c,String(n),136,250,52,'#fff');if(s.nivel===1){ret(c,'#ffe1a0',26,284,220,28,14);txt(c,'Use seus fones de ouvido',136,299,15,ESC)}}};
+  if(s.mus&&s.modo==='jogo'&&s.mt<0){if(s.ch){cabe(c,'Batalha: '+NCH[s.ch.nome],136,166,23,256,'#ffe1a0');cabe(c,'Acerte as notas para tirar a vida dele.',136,191,14,256,'#fff');cabe(c,'A dourada vale 4 e corta o ataque.',136,210,14,256,'#ffd36b')}else txt(c,'Música '+s.nivel,136,180,24,'#ffe1a0');const n=Math.ceil(-s.mt/50);txt(c,String(n),136,250,52,'#fff');if(s.nivel===1){ret(c,'#ffe1a0',26,284,220,28,14);txt(c,'Use seus fones de ouvido',136,299,15,ESC)}}};
  /* A música segue o passo do jogo: cada nota é marcada um pouco antes, já descontado o atraso do alto-falante.
     Errou, a melodia abafa até o próximo acerto. */
  let somR=true,mz=null;try{somR=localStorage.getItem('mq_ritmo_som')!=='0'}catch(e){}
@@ -2631,13 +2655,13 @@ const Fliperama=(()=>{
   else if(b==='tabuada'){if(s.raio&&s.raio.n>10)solta(s.raio.x,s.raio.y,'#ffd36b',12)}else if(b==='sinais'){if(s.espera===40)solta(88+s.q.resta/s.q.total*150,106,'#ffd36b',14)}else if(b==='funcoes'){if(e==='alvo')s.alvos.forEach(o=>{if(o.ok)solta(136+o.x*20,134-o.y*20,'#8ee6c1',5)})}
   else if(b==='blocos'){if(e==='acerto')for(const q of s.bolas)solta(q.x,q.y,'#fff',3)}else if(b==='invasores'){if(e==='dano')solta(s.x,312,'#ff6b7d',18)}else if(b==='arena'&&e==='dano')solta(s.x,s.y-14,'#ff6b7d',10)
   else if(b==='fuga'){const x=136+(s.x-1)*42,y=300-J.fuga.alt(s)*62;if(e==='ponto')solta(x,y,'#ffd36b',3);else if(e==='dano'||e==='forte')solta(x,y,e==='dano'?'#ff6b7d':'#9fd4ff',20);else if(e==='item'||e==='certo')solta(x,y,'#8ee6c1',16)}
-  else if(b==='ritmo'){if(e==='toca'&&s.jul)solta(s.jul.l*68+34,382,PAL[RT[s.jul.l]][0],s.jul.k===0?12:6);else if(e==='vazio')bip(120,.05,90,'triangle',.05);else if(e==='falha'&&s.jul)solta(s.jul.l*68+34,400,'#ff6b7d',5)}
+  else if(b==='ritmo'){if(e==='toca'&&s.jul)solta(s.jul.l*68+34,382,PAL[RT[s.jul.l]][0],s.jul.k===0?12:6);else if(e==='vazio')bip(120,.05,90,'triangle',.05);else if(e==='forte')solta(212,76,'#ffd36b',30);else if(e==='falha'&&s.jul)solta(s.jul.l*68+34,400,'#ff6b7d',5)}
   else if(b==='duelo'){const j=J.duelo;if(s.f==='estoura'){const n=s.g.soma;for(const i of s.sai.slice(0,16))solta(j.X+(i%7+.5)*j.T,j.Y+(Math.floor(i/7)+.5)*j.T,s.b[i].t>4?'#9a9db4':CPE[s.b[i].t][1],4);if(n[0])vai('−'+(s.g.dano-(s.onda>1?danoV:0)),216,86,'#ffb54a',20);danoV=s.g.dano;if(n[2]&&s.g.cura)vai('+'+s.g.cura,48,62,'#8ff0a4');if(n[3])vai('escudo '+s.esc,66,76,'#8ff0c4',13);if(s.g.atraso)vai('chefe atrasado!',206,72,'#ffe1a0',12)}else if(s.f==='magia'&&s.g.dano){vai('−'+s.g.dano+(s.forca>1?' dobrado!':''),196,84,magia().t[1],22);solta(216,90,magia().t[1],24)}else if(e==='dano'){vai(s.g.perde?'−'+s.g.perde:'defendeu!',52,70,s.g.perde?'#ff6b7d':'#8ff0c4',s.g.perde?22:14);solta(48,92,'#ff6b7d',10)}}};
  const vivosAntes=()=>s.id==='invasores'?s.ini.map(i=>[J.invasores.px(s,i),J.invasores.py(s,i),i,CSIN[i.t]]):s.id==='arena'?s.ini.map(e=>[e.x,e.y,e,PAL[TIPOA[e.t]][0]]):null;
  /* ---------- a barra de cima ---------- */
  const cor=n=>'♥'.repeat(Math.max(0,Math.min(9,n)));
- const barra=()=>{const rel=s.id==='memoria'||s.id==='funcoes',v=rel||s.vidas===undefined?'':cor(s.vidas),f=rel?`Fase ${s.nivel} · ${Math.ceil(s.tempo/60)} s`:s.id==='serpente'?`Tamanho ${s.corpo.length}`:s.id==='arena'?`Orda ${s.orda}`:s.id==='fuga'?`${fmt(s.moedas)} moedas`:s.id==='duelo'?`Chefe ${s.nivel}`:s.id==='ritmo'?`Música ${s.nivel}`:s.id==='pinball'?`×${s.mult} · ${J.pinball.patente(s)}`:s.id==='invasores'?`Onda ${s.nivel}`:`Fase ${s.nivel}`,p=fmt(M.pontos(s)),k=v+f+p;if(k===barraV)return;barraV=k;$f('.vd').textContent=s.id==='serpente'?'':v;$f('.vd').setAttribute('aria-label',(s.vidas||0)+' vidas');$f('.fs').textContent=f;$f('.pts').textContent=p};
- const melhorias=()=>{const q=$f('.escolha');if(!q)return;const on=s.modo==='escolha'&&!s.perg;if(on===escV)return;escV=on;q.hidden=!on;if(!on)return;soltaTudo();if(s.id==='ritmo'){const m=J.ritmo.MUS[s.foi.id];q.innerHTML=`<h3>Música concluída!</h3><p>Você tocou <b>${esc(m.n)}</b> (${esc(m.a)}).</p><p>Precisão de ${s.foi.p}% e ${s.foi.maior} notas seguidas.${s.foi.tudo?' Nenhuma nota perdida: +500!':''}</p><div class="mel"><button type="button" data-u="0"><b>Próxima música</b>É surpresa, e um pouco mais rápida</button></div>`;return}const ML=J[s.id].MEL;q.innerHTML=`<h3>${s.id==='duelo'?'Chefe '+s.nivel+' derrotado!':'Orda '+s.orda+' vencida!'}</h3><p>Escolha uma melhoria:</p><div class="mel">${s.op.map((k,i)=>`<button type="button" data-u="${i}"><b>${esc(ML[k][0])}</b>${esc(ML[k][1])}</button>`).join('')}</div>`};
+ const barra=()=>{const rel=s.id==='memoria'||s.id==='funcoes',v=rel||s.vidas===undefined?'':cor(s.vidas),f=rel?`Fase ${s.nivel} · ${Math.ceil(s.tempo/60)} s`:s.id==='serpente'?`Tamanho ${s.corpo.length}`:s.id==='arena'?`Orda ${s.orda}`:s.id==='fuga'?`${fmt(s.moedas)} moedas`:s.id==='duelo'?`Chefe ${s.nivel}`:s.id==='ritmo'?(s.ch?'Chefe '+s.ch.k:`Música ${s.nivel}`):s.id==='pinball'?`×${s.mult} · ${J.pinball.patente(s)}`:s.id==='invasores'?`Onda ${s.nivel}`:`Fase ${s.nivel}`,p=fmt(M.pontos(s)),k=v+f+p;if(k===barraV)return;barraV=k;$f('.vd').textContent=s.id==='serpente'?'':v;$f('.vd').setAttribute('aria-label',(s.vidas||0)+' vidas');$f('.fs').textContent=f;$f('.pts').textContent=p};
+ const melhorias=()=>{const q=$f('.escolha');if(!q)return;const on=s.modo==='escolha'&&!s.perg;if(on===escV)return;escV=on;q.hidden=!on;if(!on)return;soltaTudo();if(s.id==='ritmo'){const f=s.foi,m=J.ritmo.MUS[f.id];q.innerHTML=`<h3>${f.chefe?NCH[f.chefe]+(f.venceu?' derrotado!':' fugiu!'):'Música concluída!'}</h3>${f.chefe&&!f.venceu?'<p>Faltou pouco: você perdeu energia, mas continua no jogo.</p>':''}<p>Você tocou <b>${esc(m.n)}</b> (${esc(m.a)}).</p><p>Precisão de ${s.foi.p}% e ${s.foi.maior} notas seguidas.${s.foi.tudo?' Nenhuma nota perdida: +500!':''}</p><div class="mel"><button type="button" data-u="0">${s.vem?'<b>Batalha com chefe!</b>Acerte as notas para tirar a vida dele':'<b>Próxima música</b>'+(f.chefe?'Siga em frente':'Um pouco mais rápida')}</button></div>`;return}const ML=J[s.id].MEL;q.innerHTML=`<h3>${s.id==='duelo'?'Chefe '+s.nivel+' derrotado!':'Orda '+s.orda+' vencida!'}</h3><p>Escolha uma melhoria:</p><div class="mel">${s.op.map((k,i)=>`<button type="button" data-u="${i}"><b>${esc(ML[k][0])}</b>${esc(ML[k][1])}</button>`).join('')}</div>`};
  /* a pergunta para o jogo e ocupa a tela, como na Corrida; depois vem a contagem 3, 2, 1 */
  const questao=()=>{const d=$f('.perg'),q=s.perg,on=!!q&&q.f!=='volta';$f('.flj').classList.toggle('pergunta',on);
   if(!q){if(perV){perV='';d.hidden=true;$f('.conto').hidden=true}return}
