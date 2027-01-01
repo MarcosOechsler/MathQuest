@@ -2084,19 +2084,19 @@ const FLIPERAMA=(()=>{
  /* a música é surpresa: sorteada sem repetir enquanto houver alguma que ainda não tocou */
  const surpresa=s=>{const p=J.ritmo.fixa;if(p&&s.nivel===1)return p;let l=Object.keys(MUS).filter(k=>!MUS[k].on&&!s.ja.includes(k));if(!l.length){s.ja=[];l=Object.keys(MUS).filter(k=>!MUS[k].on&&k!==s.mus)}return l[sorte(s,l.length)]};
  const comeca=(s,id)=>{const m=ler(id,s.nivel);s.mus=id;s.ja.push(id);s.notas=mapa(s,m.mel);s.fimM=m.fim+50;s.mt=-PRE;s.q=[0,0,0];s.maior=0;s.jul=null;s.ch=null;s.modo='jogo'};
- /* a cada 5 músicas vem um chefe da Arena. Acertar tira vida dele, e a nota dourada vale 4 e corta o ataque.
+ /* a cada 3 músicas vem um chefe da Arena. Acertar tira vida dele, e a nota dourada vale 4 e corta o ataque.
     Ataques: 0 névoa (esconde as notas no alto), 1 tremor (as notas balançam), 2 trava (toque 3 vezes na trilha presa para soltar) */
- const CADA=5,CHR=['minotauro','orc','troll'],DURA=[220,220,300];
+ const CADA=3,CHR=['minotauro','orc','troll'],DURA=[220,220,300];
  const batalha=s=>{const k=Math.max(1,Math.floor((s.nivel-1)/CADA)),R=Object.keys(MUS).filter(i=>MUS[i].e==='rock'),l=R.filter(i=>!s.ja.includes(i)),q=l.length?l:R.filter(i=>i!==s.mus);comeca(s,q[sorte(s,q.length)]);
-  let t=0;s.notas.forEach((o,i)=>{if(i%8===5)o.o=1;t+=o.o?4:1});const v=Math.round(t*Math.min(.78,.58+k*.04)*10);
+  let t=0;s.notas.forEach((o,i)=>{if(i%8===5)o.o=1;t+=o.o?4:1});const v=Math.round(t*Math.min(.78,.55+k*.025)*10);
   s.ch={k,nome:CHR[(k-1)%CHR.length],hp:v,max:v,prox:260,av:0,at:0,dur:0,l:0,tr:0,fere:0,mg:[],fim:0,corta:0};s.vem=0};
  const golpe=(s,o,j)=>{const h=s.ch;h.hp=Math.max(0,h.hp-(o.o?40:10)*[1,.85,.6][j]);h.fere=8;h.mg.push({n:14,l:o.l,o:o.o||0});if(o.o){if(h.av||h.dur)h.corta=50;h.av=h.dur=h.tr=0}
   if(h.hp<=0){h.hp=0;h.fim=1;h.av=h.dur=h.tr=0;s.notas=[];s.fimM=s.mt+100;s.ev='forte'}};
  const passoChefe=s=>{const h=s.ch;if(h.fere>0)h.fere--;if(h.corta>0)h.corta--;for(const m of h.mg)m.n--;while(h.mg.length&&h.mg[0].n<=0)h.mg.shift();if(h.fim||s.mt<0)return;
-  if(h.dur>0){if(--h.dur<=0)h.tr=0}else if(h.av>0){if(--h.av<=0){h.dur=DURA[h.at];if(h.at===2)h.tr=3;h.prox=Math.max(200,420-h.k*30)}}
+  if(h.dur>0){if(--h.dur<=0)h.tr=0}else if(h.av>0){if(--h.av<=0){h.dur=DURA[h.at];if(h.at===2)h.tr=3;h.prox=Math.max(200,420-h.k*20)}}
   else if(--h.prox<=0&&s.fimM-s.mt>420){h.at=(h.at+1+sorte(s,2))%3;h.l=sorte(s,4);h.av=80;s.ev='lanca'}};
  const fimChefe=s=>{const h=s.ch,v=h.fim===1,n=s.q[0]+s.q[2],p=n?Math.floor(s.q[1]/n):0;s.foi={id:s.mus,p,tudo:false,maior:s.maior,chefe:h.nome,venceu:v};if(v){s.pts+=800+400*h.k;s.en=Math.min(100,s.en+35)}else{erra(s,35);if(s.modo==='fim')return}s.ch=null;s.modo='escolha';s.ev='fase'};
- const erra=(s,q)=>{s.combo=0;s.en-=q;if(s.en<=0){s.en=0;s.modo='fim';s.ev='dano'}};
+ const erra=(s,q)=>{s.combo=0;s.en-=q;if(J.ritmo.treino)s.en=Math.max(20,s.en);if(s.en<=0){s.en=0;s.modo='fim';s.ev='dano'}};
  const bonus=s=>1+Math.min(3,Math.floor(s.combo/10));
  J.ritmo={W,H,YL,PRE,MUS,ler,apr,vel,bonus,cmd:/^([ns][0-3]|u0)$/,comeca,batalha,CADA,DURA,
   novo:s=>{s.nivel=1;s.en=60;s.combo=0;s.maior=0;s.mus='';s.mt=0;s.notas=[];s.fimM=0;s.seg=[0,0,0,0];s.jul=null;s.foi=null;s.ja=[];s.ch=null;s.vem=0;if(J.ritmo.fixa==='chefe'){s.nivel=CADA+1;batalha(s)}else comeca(s,surpresa(s))},
@@ -2140,7 +2140,7 @@ const FLIPERAMA=(()=>{
  /* Repete uma partida inteira. evs = [[passo, comando], ...] em ordem. Devolve o estado final. */
  const simular=(id,semente,evs)=>{const s=novo(id,semente);let i=0;while(s.modo!=='fim'){let c=null;while(i<evs.length&&evs[i][0]===s.t){(c=c||[]).push(evs[i][1]);i++}if(!c&&i>=evs.length&&s.modo==='escolha'&&!s.perg)break;passo(s,c)}return s};
  const valido=(id,c)=>!!J[id]&&(/^r[0-2]$/.test(String(c))||J[id].cmd.test(String(c)));
- return{V:11,J,PERG,VOLTA,novo,passo,pontos,simular,valido}})();
+ return{V:12,J,PERG,VOLTA,novo,passo,pontos,simular,valido}})();
 </script>
 
 <style>
@@ -2197,7 +2197,7 @@ const Fliperama=(()=>{
  const ORDEM=Object.keys(NOMES);
  /* tipo de comando: lados (dois botões), dir4 (quatro botões de direção), dir8 (direcional), arrasta (dedo ou mouse), toque */
  const FICHA={
-  ritmo:{tipo:'trilhas',ctl:0,como:'As notas descem no ritmo da música. Toque na trilha quando a nota chegar ao círculo; nas compridas, segure até o fim.',regra:'Cada nota perdida gasta energia. A cada música, o jogo fica mais rápido, e a cada 5 vem um chefe.',pc:'Teclado: Q, W, E e R, ou as setas, ou 1, 2, 3 e 4.'},
+  ritmo:{tipo:'trilhas',ctl:0,como:'As notas descem no ritmo da música. Toque na trilha quando a nota chegar ao círculo; nas compridas, segure até o fim.',regra:'Cada nota perdida gasta energia. A cada música, o jogo fica mais rápido, e a cada 3 vem um chefe.',pc:'Teclado: Q, W, E e R, ou as setas, ou 1, 2, 3 e 4.'},
   fuga:{tipo:'desliza',ctl:0,como:'Deslize para os lados para trocar de trilha, para cima para pular e para baixo para escorregar.',regra:'Quando aparecer uma conta, entre no portal da resposta certa. Errar não tira vida.',pc:'Teclado: setas ou W, A, S, D.'},
   duelo:{tipo:'pecas',ctl:0,como:'Troque duas peças vizinhas para juntar 3 iguais. A espada ataca, o coração cura, o escudo defende e o cristal enche a magia.',regra:'O chefe ataca a cada 2 ou 3 jogadas. Junte 4 ou 5 para criar peças especiais.',pc:'Clique e arraste, ou use as setas e Enter. M usa a magia.'},
   tabuada:{tipo:'toque',ctl:0,como:'Digite o resultado antes que o meteoro chegue ao chão.',regra:'O meteoro dourado limpa a tela. Acertos seguidos multiplicam os pontos.',pc:'Teclado: digite os números. Backspace apaga.'},
