@@ -2099,10 +2099,10 @@ const FLIPERAMA=(()=>{
  const pega=(s,l)=>{const n=l.filter(k=>!s.ja.includes(k)),q=n.length?n:s.ja.filter(k=>l.includes(k)).slice(0,4);return q[sorte(s,q.length)]};
  const surpresa=s=>{const p=J.ritmo.fixa;return p&&s.nivel===1?p:pega(s,Object.keys(MUS).filter(k=>!MUS[k].on))};
  const comeca=(s,id)=>{const m=ler(id,s.nivel);s.mus=id;s.ja=s.ja.filter(k=>k!==id);s.ja.push(id);s.notas=mapa(s,m.mel);s.fimM=m.fim+50;s.mt=-PRE;s.q=[0,0,0];s.maior=0;s.jul=null;s.ch=null;s.prox='';s.modo='jogo'};
- /* a cada 3 músicas vem um chefe da Arena. Acertar tira vida dele, e a nota dourada vale 4 e corta o ataque.
+ /* a cada 3 músicas vem um chefe, em ordem sorteada, sem repetir até todos aparecerem. Acertar tira vida dele, e a nota dourada vale 4 e corta o ataque.
     Ataques: 0 névoa (esconde as notas no alto por 7 s; a dourada só a desfaz depois de 4 s), 1 tremor (as notas balançam), 2 trava (toque 3 vezes na trilha presa para soltar) */
- const CADA=3,CHR=['minotauro','orc','troll'],NEVOA=240,DURA=[420,220,300];
- const quem=s=>CHR[(Math.max(1,Math.floor((s.nivel-1)/CADA))-1)%CHR.length];
+ const CADA=3,CHR=['goblin','zumbi','esqueleto','lobo','abobora','orc','vampiro','troll','minotauro'],NEVOA=240,DURA=[420,220,300];
+ const quem=s=>s.chs[(Math.max(1,Math.floor((s.nivel-1)/CADA))-1)%CHR.length];
  const deChefe=s=>pega(s,Object.keys(MUS).filter(i=>MUS[i].e==='rock'));
  const batalha=s=>{const k=Math.max(1,Math.floor((s.nivel-1)/CADA)),q=s.prox||deChefe(s);comeca(s,q);
   let t=0;s.notas.forEach((o,i)=>{if(i%8===5)o.o=1;t+=o.o?4:1});const v=Math.round(t*Math.min(.78,.55+k*.025)*10);
@@ -2113,16 +2113,17 @@ const FLIPERAMA=(()=>{
   if(h.dur>0){if(--h.dur<=0)h.tr=0}else if(h.av>0){if(--h.av<=0){h.dur=DURA[h.at];if(h.at===2)h.tr=3;h.prox=Math.max(200,420-h.k*20)}}
   else if(--h.prox<=0&&s.fimM-s.mt>420){h.at=(h.at+1+sorte(s,2))%3;h.l=sorte(s,4);h.av=80;s.ev='lanca'}};
  const fimChefe=s=>{const h=s.ch,v=h.fim===1,n=s.q[0]+s.q[2],p=n?Math.floor(s.q[1]/n):0;s.foi={id:s.mus,p,tudo:false,maior:s.maior,chefe:h.nome,venceu:v};if(v){s.pts+=800+400*h.k;s.en=Math.min(100,s.en+35)}else{erra(s,35);if(s.modo==='fim')return}s.ch=null;s.prox=surpresa(s);s.modo='escolha';s.ev='fase'};
- const erra=(s,q)=>{s.combo=0;s.en-=q;if(J.ritmo.treino)s.en=Math.max(20,s.en);if(s.en<=0){s.en=0;s.modo='fim';s.ev='dano'}};
+ const erra=(s,q)=>{s.combo=0;s.en-=q;if(J.ritmo.treino&&s.ch)s.en=Math.max(20,s.en);if(s.en<=0){s.en=0;s.modo='fim';s.ev='dano'}};
  const bonus=s=>1+Math.min(3,Math.floor(s.combo/10));
  J.ritmo={W,H,YL,PRE,MUS,ler,apr,vel,bonus,cmd:/^([ns][0-3]|u0|v[0-9a-z]{1,60})$/,comeca,batalha,quem,CADA,DURA,
-  novo:s=>{s.nivel=1;s.en=60;s.combo=0;s.maior=0;s.mus='';s.mt=0;s.notas=[];s.fimM=0;s.seg=[0,0,0,0];s.jul=null;s.foi=null;s.ja=[];s.ch=null;s.vem=0;if(J.ritmo.fixa==='chefe'){s.nivel=CADA+1;batalha(s)}else comeca(s,surpresa(s))},
+  novo:s=>{s.nivel=1;s.en=60;s.combo=0;s.maior=0;s.mus='';s.mt=0;s.notas=[];s.fimM=0;s.seg=[0,0,0,0];s.jul=null;s.foi=null;s.ja=[];s.ch=null;s.vem=0;s.chs=mistura(s,CHR.slice());if(J.ritmo.fixa==='chefe'){s.nivel=CADA+1;batalha(s)}else comeca(s,surpresa(s))},
   comando:(s,c)=>{const k=+c[1];
    if(c[0]==='v'){if(s.t===1&&!s.ch){const K=Object.keys(MUS);s.ja=[...new Set(c.slice(1))].map(x=>K[parseInt(x,36)]).filter(x=>x&&!MUS[x].on);comeca(s,surpresa(s))}return}
    if(c[0]==='u'){if(s.modo==='escolha'){if(s.vem)batalha(s);else comeca(s,s.prox||surpresa(s))}return}
    if(c[0]==='s'){s.seg[k]=0;return}
    s.seg[k]=1;if(s.modo!=='jogo')return;const FO=folga(s.nivel);if(s.ch){if(s.ch.fim)return;if(s.ch.tr&&s.ch.l===k){if(--s.ch.tr<=0){s.ch.dur=0;s.ch.corta=50}s.ev='bate';return}}let b=null;for(const o of s.notas){if(o.t-s.mt>FO)break;if(o.e===0&&o.l===k&&s.mt-o.t<=FO){b=o;break}}
-   if(!b){if(s.mt>-20){s.jul={k:3,l:k,n:24};s.ev='vazio';erra(s,2+D(s.nivel)*.5)}return}
+   if(!b){if(s.mt>-20){s.jul={k:3,l:k,n:24};s.ev='vazio';/* tecla sem nota custa como nota perdida; se a nota da trilha está quase chegando, foi só fora de hora e custa menos */
+     erra(s,s.notas.some(o=>o.e===0&&o.l===k&&Math.abs(o.t-s.mt)<=20)?2:custo(s.nivel)*1.25)}return}
    const d=Math.abs(b.t-s.mt),j=d<=3?0:d<=6?1:2;s.combo++;s.maior=Math.max(s.maior,s.combo);s.q[0]++;s.q[1]+=[100,80,50][j];s.pts+=[50,35,20][j]*bonus(s);s.en=Math.min(100,s.en+[2,1.5,1][j]*Math.max(.3,1-s.nivel*.04));b.e=b.h?2:1;b.n=12;s.jul={k:j,l:k,n:24};s.ev='toca';if(s.ch)golpe(s,b,j)},
   tick:s=>{if(s.modo!=='jogo')return;s.mt++;if(s.jul&&--s.jul.n<=0)s.jul=null;if(s.ch)passoChefe(s);
    for(const o of s.notas){if(o.t-s.mt>JAN)break;if(o.n>0)o.n--;
@@ -2158,7 +2159,7 @@ const FLIPERAMA=(()=>{
  /* Repete uma partida inteira. evs = [[passo, comando], ...] em ordem. Devolve o estado final. */
  const simular=(id,semente,evs)=>{const s=novo(id,semente);let i=0;while(s.modo!=='fim'){let c=null;while(i<evs.length&&evs[i][0]===s.t){(c=c||[]).push(evs[i][1]);i++}if(!c&&i>=evs.length&&s.modo==='escolha'&&!s.perg)break;passo(s,c)}return s};
  const valido=(id,c)=>!!J[id]&&(/^r[0-2]$/.test(String(c))||J[id].cmd.test(String(c)));
- return{V:17,J,PERG,VOLTA,novo,passo,pontos,simular,valido}})();
+ return{V:18,J,PERG,VOLTA,novo,passo,pontos,simular,valido}})();
 </script>
 
 <style>
@@ -2215,7 +2216,7 @@ const Fliperama=(()=>{
  const ORDEM=Object.keys(NOMES);
  /* tipo de comando: lados (dois botões), dir4 (quatro botões de direção), dir8 (direcional), arrasta (dedo ou mouse), toque */
  const FICHA={
-  ritmo:{tipo:'trilhas',ctl:0,como:'As notas descem no ritmo da música. Toque na trilha quando a nota chegar ao círculo; nas compridas, segure até o fim.',regra:'Cada nota perdida gasta energia. A cada música, o jogo fica mais rápido, e a cada 3 vem um chefe.',pc:'Teclado: Q, W, E e R, ou as setas, ou 1, 2, 3 e 4.'},
+  ritmo:{tipo:'trilhas',ctl:0,como:'As notas descem no ritmo da música. Toque na trilha quando a nota chegar ao círculo; nas compridas, segure até o fim.',regra:'Nota perdida e tecla errada gastam energia. A cada música, o jogo fica mais rápido, e a cada 3 vem um chefe.',pc:'Teclado: Q, W, E e R, ou as setas, ou 1, 2, 3 e 4.'},
   fuga:{tipo:'desliza',ctl:0,como:'Deslize para os lados para trocar de trilha, para cima para pular e para baixo para escorregar.',regra:'Quando aparecer uma conta, entre no portal da resposta certa. Errar não tira vida.',pc:'Teclado: setas ou W, A, S, D.'},
   duelo:{tipo:'pecas',ctl:0,como:'Troque duas peças vizinhas para juntar 3 iguais. A espada ataca, o coração cura, o escudo defende e o cristal enche a magia.',regra:'O chefe ataca a cada 2 ou 3 jogadas. Junte 4 ou 5 para criar peças especiais.',pc:'Clique e arraste, ou use as setas e Enter. M usa a magia.'},
   tabuada:{tipo:'toque',ctl:0,como:'Digite o resultado antes que o meteoro chegue ao chão.',regra:'O meteoro dourado limpa a tela. Acertos seguidos multiplicam os pontos.',pc:'Teclado: digite os números. Backspace apaga.'},
@@ -2585,7 +2586,7 @@ const Fliperama=(()=>{
   if(tempos.n!==s.notas||tempos.l[tempos.i]>s.mt){tempos.i=0;tempos.n=s.notas}while(tempos.i+1<tempos.l.length&&tempos.l[tempos.i+1]<=s.mt)tempos.i++;const d=s.mt-tempos.l[tempos.i];return d>=0&&d<10?1-d/10:0};
 /* o chefe do outro lado do palco: recebe as magias, prepara o ataque e cai quando perde */
  const ATQ=['névoa!','tremor!','trilha presa!'];
- const chefeBanda=(c,s,tx,ty)=>{const h=s.ch,B=PALCO,x=212,pu=calmo()?0:pulso(s),q=h.fim?Math.max(0,Math.min(1,1-(s.fimM-s.mt-20)/60)):0,furia=h.av>0||h.dur>0,an=furia?1+(quadro>>2)%8:0,ek=h.nome==='minotauro'?1.1:1.28;
+ const chefeBanda=(c,s,tx,ty)=>{const h=s.ch,B=PALCO,x=212,pu=calmo()?0:pulso(s),q=h.fim?Math.max(0,Math.min(1,1-(s.fimM-s.mt-20)/60)):0,furia=h.av>0||h.dur>0,an=furia?1+(quadro>>2)%8:0,ek=h.nome==='minotauro'?1.1:h.nome==='goblin'?1.42:1.28;
   if(h.av>0)halo(c,'#ff6b7d',x,B-38,44,.5+.3*((quadro>>3)%2));c.fillStyle='rgba(5,3,14,.45)';c.beginPath();c.ellipse(x,B-8,26,5,0,0,TAU);c.fill();
   c.save();c.globalAlpha=1-q;c.translate(x+(h.av>0&&!calmo()?((quadro>>1)%2)*2-1:0),B-8);c.rotate(q*1.3);if(mon)monstro(c,h.nome,0,0,ek*(1+pu*.02),-1,an,h.fere>4);else solido(c,'cubo',0,-26,22,{dx:-1,dor:h.fere>4});c.restore();
   const m=magia();for(const g of h.mg){const f=1-g.n/14,x1=tx+16+g.l*24,y1=ty-2,px=x1+(x-x1)*f,py=y1+(B-40-y1)*f-22*f*(1-f)*2;if(g.o){halo(c,'#ffd36b',px,py,20,.9);bola(c,'#fff6d0',px,py,6)}else feitico(c,m,px,py,.95,-.1,m.k*.9,g.l)}
